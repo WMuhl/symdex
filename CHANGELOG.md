@@ -25,13 +25,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `refs` and `callers` accept a C# name without its return type, with or without parameters (`IPaymentProcessor.Charge`, `PaymentProcessor.Charge(decimal)`), matched on a `.` boundary. A query that matches nothing prints a `symdex find` hint to stderr.
 - When the repo root has no `.sln`, `.slnx`, or `.csproj`, the Roslyn feeder searches up to three levels down for a `.sln` or `.slnx` and names the one it chose on stderr.
 - Multi-target C# projects are indexed once, using the highest target framework.
-- The index schema is version 2, with unique indexes on symbols and refs. An existing `.index/code.db` is dropped and rebuilt the first time this version opens it.
+- The index schema is version 3, with unique indexes on symbols and refs and a `files.feeder` column naming the feeder that produced a file's rows. An existing `.index/code.db` is dropped and rebuilt the first time this version opens it.
 - CLI parsing uses System.CommandLine 2.0.14. Release 1.0.0 used the 2.0 beta. Flags, text output, and the ambiguous-symbol exit code are unchanged.
 - Release zips are framework-dependent and are not single-file. Release 1.0.0 published self-contained single-file zips for `linux-x64`, `osx-arm64`, and `win-x64`. Single-file publish leaves `Assembly.Location` empty, and the Roslyn feeder then cannot locate the SDK. See [docs/design-decisions.md](docs/design-decisions.md).
 
 ### Fixed
 
 - The tree-sitter feeder no longer takes quadratic time in the number of symbols per file. A 1 MB generated file with about 52,000 functions took 170 s to index and now takes under 1 s. Container lookup is a sweep instead of a scan over all symbols, and leading doc comments are found from precomputed line offsets instead of re-decoding the file before every symbol.
+- One unreadable or broken file no longer fails every command. A dangling symlink is skipped by the scanner, and a file that cannot be hashed is skipped with one `symdex:` warning line.
+- Directory symlinks are not followed, so a symlink loop no longer crashes the non-git walk. A file symlink is indexed only when it resolves to a file inside the repository root.
+- `git ls-files` runs with `core.fsmonitor=false`, and stderr of the child `git` and `dotnet` processes is read while stdout is, so neither can block on a full pipe.
+- Files are no longer recorded as indexed when every feeder failed (for example a missing native library). They are retried on the next run.
+- Indexing writes each language group in one SQLite transaction, so an interrupted run cannot leave a file marked indexed without its symbols. A large first index is several times faster.
+- C# files that a compile error pushed to tree-sitter return to Roslyn once the project compiles again, on the next run that has a changed C# file. Before, only edited files did.
+- C# files outside every project of the loaded solution are indexed by tree-sitter instead of being stored with no symbols.
+- `Foo.cs` and `foo.cs` in one feed no longer crash the Roslyn feeder on a case-sensitive file system.
+- The MCP server reloads its warm workspace when a document's file was deleted, or `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, or `obj/project.assets.json` changed.
+- `--repo` with a path that does not exist exits 1 with `symdex: error: repository path '<path>' does not exist` instead of creating the directory. This applies to `symdex mcp` too.
+- The `... +K more` count and the JSON `more` field are exact when more than 200 rows match. They were capped near 150 at the default limit.
 - Roslyn opens a project with the SDK `dotnet --version` resolves in that repository. It previously registered the host process's MSBuild, so a repo restored by another SDK compiled with no reference assemblies and fell back to tree-sitter.
 - `refs` and `callers` prefer an exact fully-qualified name. A query that matches an `fqname` no longer also matches a different symbol that has that string as its short name.
 - Reindexing a changed C# file keeps its references to symbols declared in other files. They were deleted and not written back until a full rebuild.

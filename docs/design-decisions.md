@@ -20,7 +20,19 @@ A multi-targeted project loads as one Roslyn project per target framework. Symbo
 
 ## Rows are unique, and old databases rebuild
 
-`refs` has a unique index on `(symbol_fqname, file_id, line, kind)`. `symbols` has a unique index on file, name, fqname, kind, signature, start line, end line, and container. Inserts are `INSERT OR IGNORE`, so a second copy of the same row is dropped. `meta.schema_version` is `2`. Opening a database with any other version, including a database written before versions were stored, drops the tables and recreates them. The next command reindexes from scratch.
+`refs` has a unique index on `(symbol_fqname, file_id, line, kind)`. `symbols` has a unique index on file, name, fqname, kind, signature, start line, end line, and container. Inserts are `INSERT OR IGNORE`, so a second copy of the same row is dropped. `meta.schema_version` is `3`. Opening a database with any other version, including a database written before versions were stored, drops the tables and recreates them. The next command reindexes from scratch.
+
+## Failed feeds are retried, and writes are atomic
+
+`files.feeder` stores the name of the feeder that produced each file's rows. A file is written to `files` only when some feeder returned rows for it, and the hash is stored in the same transaction as the symbols and references. If every feeder fails (no native library, an IO error mid-parse), nothing is stored for that file and the next command tries it again. A previously indexed file whose new content could not be fed keeps its old rows and old hash until it can be.
+
+A feeder reports a file by putting it in `ResultsByFile`. A successful feed that leaves a requested file out has not handled it, and the indexer offers that file to the next feeder for the language. A C# file that no project of the loaded solution includes reaches tree-sitter this way.
+
+When a language has a changed file, its unchanged files whose rows came from a feeder other than the first one for that language are offered to the first feeder as well. That is how a project that had a compile error returns to Roslyn rows after the fix. If the first feeder fails again, those files keep their rows: only the files that actually changed go to the next feeder. A project that stays broken therefore costs one failed Roslyn attempt per run that has a changed C# file. It does not re-parse every C# file each time, and it does not retry at all while no C# file changes.
+
+## Files the scanner will not follow
+
+The scanner skips directory symlinks and junctions, and indexes a file symlink only when it resolves to an existing file under the repository root, in both the `git ls-files` and the directory-walk paths. A dangling symlink is skipped. The directory-name skip list (`node_modules`, `bin`, and so on) is matched at any depth and is unchanged.
 
 ## When C# falls back to tree-sitter
 

@@ -61,7 +61,10 @@ Four projects feed a single SQLite database (`<indexed-repo>/.index/code.db`, sc
 
 Every query calls `Indexer.EnsureFresh` first: hash candidate files, diff against `files.hash`,
 re-run only the feeder(s) needed for added/changed/deleted files, print `reindexed N files` to
-stderr if anything changed. `rebuild` drops the database and then runs the same freshness pass.
+stderr if anything changed. A file is stored only when a feeder
+returned rows for it (a feeder leaves a file it did not handle out of its result, and the next
+feeder gets it), and `files.feeder` records which feeder that was; each language group is written
+in one transaction. `rebuild` drops the database and then runs the same freshness pass.
 A query does not need a separate index step first.
 
 `tests/fixtures/sample-repo` has its own `Directory.Build.props` deliberately isolating it from
