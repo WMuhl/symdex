@@ -9,6 +9,13 @@ public static class RepoScanner
 {
     private const long MaxFileSizeBytes = 1024 * 1024; // 1 MB
 
+    // Inside a git work tree, `git ls-files --exclude-standard` already drops gitignored build
+    // output, so only these are skipped there: a tracked folder named Build/, out/ or dist/ is
+    // real source as far as the repository is concerned.
+    private static readonly string[] AlwaysSkippedDirNames = [".git", ".index", "node_modules"];
+
+    // Outside git there is no ignore file to trust, so common build/tool output names are skipped
+    // as a heuristic. Names match case-sensitively (src/Build/ is not build/).
     private static readonly string[] SkippedDirNames =
     [
         "node_modules", "bin", "obj", "dist", ".index", ".git", "out", "build", ".vs", ".vscode",
@@ -28,14 +35,16 @@ public static class RepoScanner
 
     public static IReadOnlyList<ScannedFile> Scan(string repoRoot)
     {
-        var candidatePaths = TryGitLsFiles(repoRoot) ?? WalkDirectory(repoRoot);
+        var gitPaths = TryGitLsFiles(repoRoot);
+        var candidatePaths = gitPaths ?? WalkDirectory(repoRoot);
+        var skippedDirNames = gitPaths is null ? SkippedDirNames : AlwaysSkippedDirNames;
         var allowedRoots = AllowedRoots(repoRoot);
 
         var results = new List<ScannedFile>();
         foreach (var relativePath in candidatePaths)
         {
             var normalized = relativePath.Replace('\\', '/');
-            if (IsInSkippedDir(normalized))
+            if (IsInSkippedDir(normalized, skippedDirNames))
             {
                 continue;
             }
@@ -107,15 +116,15 @@ public static class RepoScanner
         return ExtensionToLanguage.TryGetValue(ext, out var lang) ? lang : null;
     }
 
-    private static bool IsInSkippedDir(string normalizedRelativePath)
+    private static bool IsInSkippedDir(string normalizedRelativePath, string[] skippedDirNames)
     {
         var segments = normalizedRelativePath.Split('/');
         // Exclude the file name itself (last segment) from the directory check.
         for (var i = 0; i < segments.Length - 1; i++)
         {
-            foreach (var skipped in SkippedDirNames)
+            foreach (var skipped in skippedDirNames)
             {
-                if (string.Equals(segments[i], skipped, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(segments[i], skipped, StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -215,7 +224,7 @@ public static class RepoScanner
                 continue;
             }
 
-            if (SkippedDirNames.Contains(dirName, StringComparer.OrdinalIgnoreCase))
+            if (SkippedDirNames.Contains(dirName, StringComparer.Ordinal))
             {
                 continue;
             }

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Directories named `build`, `out`, `dist`, `bin`, or `obj` are no longer skipped at any depth inside a git work tree: `git ls-files` already leaves out gitignored output, so only `.git`, `.index`, and `node_modules` are skipped by name there. Outside git the heuristic list still applies, now matched case-sensitively, so `src/Build/` is indexed.
 - The tree-sitter feeder no longer takes quadratic time in the number of symbols per file. A 1 MB generated file with about 52,000 functions took 170 s to index and now takes under 1 s. Container lookup is a sweep instead of a scan over all symbols, and leading doc comments are found from precomputed line offsets instead of re-decoding the file before every symbol.
 - One unreadable or broken file no longer fails every command. A dangling symlink is skipped by the scanner, and a file that cannot be hashed is skipped with one `symdex:` warning line.
 - Directory symlinks are not followed, so a symlink loop no longer crashes the non-git walk. A file symlink is indexed only when it resolves to a file inside the repository root.

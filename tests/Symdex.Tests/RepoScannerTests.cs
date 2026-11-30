@@ -37,6 +37,63 @@ public sealed class RepoScannerTests
     }
 
     [Fact]
+    public void Scan_in_a_git_repo_indexes_tracked_folders_named_like_build_output()
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-git-builddirs-").FullName;
+        try
+        {
+            RunGit(root, "init -q");
+            File.WriteAllText(Path.Combine(root, ".gitignore"), "obj/\n");
+            foreach (var dir in new[] { "src/Build", "build", "dist", "out", "tools/bin" })
+            {
+                Directory.CreateDirectory(Path.Combine(root, dir));
+                File.WriteAllText(Path.Combine(root, dir, "a.ts"), "export const a = 1;\n");
+            }
+
+            Directory.CreateDirectory(Path.Combine(root, "obj"));
+            File.WriteAllText(Path.Combine(root, "obj", "gen.cs"), "class Gen {}\n");
+            Directory.CreateDirectory(Path.Combine(root, "node_modules", "pkg"));
+            File.WriteAllText(Path.Combine(root, "node_modules", "pkg", "index.ts"), "export const x = 1;\n");
+
+            var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("src/Build/a.ts", scanned);
+            Assert.Contains("build/a.ts", scanned);
+            Assert.Contains("dist/a.ts", scanned);
+            Assert.Contains("out/a.ts", scanned);
+            Assert.Contains("tools/bin/a.ts", scanned);
+            Assert.DoesNotContain("obj/gen.cs", scanned);
+            Assert.DoesNotContain("node_modules/pkg/index.ts", scanned);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Scan_outside_git_matches_skipped_directory_names_case_sensitively()
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-walk-case-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "src", "Build"));
+            File.WriteAllText(Path.Combine(root, "src", "Build", "a.ts"), "export const a = 1;\n");
+            Directory.CreateDirectory(Path.Combine(root, "build"));
+            File.WriteAllText(Path.Combine(root, "build", "b.ts"), "export const b = 1;\n");
+
+            var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("src/Build/a.ts", scanned);
+            Assert.DoesNotContain("build/b.ts", scanned);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Scan_skips_known_directories_and_maps_extensions_outside_git()
     {
         var root = Directory.CreateTempSubdirectory("symdex-walk-scan-").FullName;

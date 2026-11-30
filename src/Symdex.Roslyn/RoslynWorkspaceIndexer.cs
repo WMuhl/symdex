@@ -14,12 +14,6 @@ internal readonly record struct OpenResult(
 
 internal static class RoslynWorkspaceIndexer
 {
-    private static readonly string[] SkippedDirNames =
-    [
-        "node_modules", "bin", "obj", "dist", ".index", ".git", "out", "build", ".vs", ".vscode",
-        "__pycache__", ".venv", "venv", ".tox", ".mypy_cache", "site-packages",
-    ];
-
     public static FeederResult Feed(FeedRequest request)
     {
         var opened = TryOpen(request);
@@ -142,7 +136,9 @@ internal static class RoslynWorkspaceIndexer
             }
 
             var relativePath = RepoRelative(request.RepoRoot, absolutePath);
-                if (relativePath is null || IsInSkippedDir(relativePath))
+                // No directory-name filter here: the indexer keeps refs only for files it tracks,
+                // and RepoScanner alone decides which those are.
+                if (relativePath is null)
                 {
                     continue;
                 }
@@ -512,23 +508,6 @@ internal static class RoslynWorkspaceIndexer
         }
 
         return full[prefix.Length..].Replace('\\', '/');
-    }
-
-    private static bool IsInSkippedDir(string repoRelativePath)
-    {
-        var segments = repoRelativePath.Split('/');
-        for (var i = 0; i < segments.Length - 1; i++)
-        {
-            foreach (var skipped in SkippedDirNames)
-            {
-                if (string.Equals(segments[i], skipped, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private static string NormalizePath(string path) => Path.GetFullPath(path);

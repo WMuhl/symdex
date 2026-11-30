@@ -189,7 +189,7 @@ call ts/math.ts:5
 
 Each repository gets its own SQLite database at `.index/code.db` (tables `files`, `symbols`, `refs`, and an FTS index `symbols_fts`). Every command hashes the files it would index, compares the hashes to the `files` table, and reindexes only added, changed, and deleted files before it answers.
 
-Discovery uses `git ls-files` when the directory is inside a git work tree, so gitignored files are left out. Directory names such as `bin`, `obj`, `node_modules`, `.git`, and `.index` are skipped either way, and so are files larger than 1 MB.
+Discovery uses `git ls-files` when the directory is inside a git work tree, so gitignored files are left out; there, only `.git`, `.index`, and `node_modules` are skipped by name, and a tracked folder such as `src/Build/` is indexed. Outside git, common output directories (`bin`, `obj`, `dist`, `out`, `build`, `node_modules`, Python virtualenv and cache folders, and others) are skipped by exact, case-sensitive name. Files larger than 1 MB are skipped either way.
 
 C# is offered to Roslyn first. Roslyn loads the whole solution, which is what cross-file references need, and writes rows only for the files that changed. If that load fails, or any project in the solution has a compile error, those `.cs` files are parsed with tree-sitter instead. TypeScript, JavaScript, and Python are tree-sitter only. The grammars are vendored; provenance is in [src/Symdex.TreeSitter/grammars/GRAMMARS.md](src/Symdex.TreeSitter/grammars/GRAMMARS.md).
 
