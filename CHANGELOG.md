@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `find` treats `%`, `_`, and `\` as literal characters.
 - `refs` returns no rows when the symbol key is missing. Binding a null key used to throw from Microsoft.Data.Sqlite.
 - The Windows native build waits on `cl.exe` only. Waiting on the process tree stalled the build while MSVC's `vctip.exe` telemetry child was still running.
+- `dotnet pack` on a distro-specific SDK (for example `ubuntu.24.04-x64`) puts the host tree-sitter library under the portable RID (`runtimes/linux-x64/native/`), where the tool and the smoke test look for it.
+- Release: every tag runs the full CI test matrix before anything is built or published; the osx-x64 leg runs on `macos-15-intel` (the `macos-13` image is retired); release zips report the tag version, not `0.1.0`; tags with a `-` suffix are published as prereleases; a missing `NUGET_API_KEY` is a visible workflow warning.
+- Benchmark harness: clones with `core.autocrlf=false`, refuses to delete a non-empty `-WorkRoot` it did not create, and runs on PowerShell 7 on Linux and macOS.
 
 ## [1.0.0] - 2026-07-25
 

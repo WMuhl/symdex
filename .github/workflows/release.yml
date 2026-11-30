@@ -7,10 +7,17 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
+  # Gate every release on the same build-and-test matrix CI runs on pull requests.
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   native-and-zip:
+    needs: test
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -19,7 +26,7 @@ jobs:
             rid: linux-x64
           - os: ubuntu-24.04-arm
             rid: linux-arm64
-          - os: macos-13
+          - os: macos-15-intel
             rid: osx-x64
           - os: macos-14
             rid: osx-arm64
@@ -64,12 +71,14 @@ jobs:
           if-no-files-found: error
 
       - name: Publish framework-dependent (${{ matrix.rid }})
+        shell: bash
         run: >
           dotnet publish src/Symdex.Cli/Symdex.Cli.csproj
           -c Release
           -r ${{ matrix.rid }}
           --self-contained false
           -p:PublishSingleFile=false
+          -p:Version="${GITHUB_REF_NAME#v}"
           -o publish/${{ matrix.rid }}
 
       - name: Stage zip contents
@@ -105,6 +114,7 @@ jobs:
   pack:
     needs: native-and-zip
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -165,8 +175,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -196,6 +207,7 @@ jobs:
   release:
     needs: [native-and-zip, pack, package-smoke]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -219,6 +231,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
       - name: Push to nuget.org
         shell: bash
@@ -227,7 +241,7 @@ jobs:
         run: |
           set -eu
           if [ -z "${NUGET_API_KEY}" ]; then
-            echo "NUGET_API_KEY is not set; skipping nuget.org push."
+            echo "::warning title=nuget.org push skipped::NUGET_API_KEY secret is not set; the package was attached to the GitHub release only."
             exit 0
           fi
           dotnet nuget push release-assets/*.nupkg \

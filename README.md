@@ -207,14 +207,34 @@ If several `.sln`/`.slnx` files sit at the repo root (or, with none at the root,
 
 ## Benchmarks
 
-On 22 scripted questions across Humanizer (C#, Roslyn), zod (TypeScript), and requests (Python),
-symdex's output plus the line spans it reports came to about 2% of the bytes of a grep-then-read-the-files
-baseline (47,660 vs 2,357,421). Recall was 0.95 versus grep's 1.00. One question came back empty:
-callers of `ToFullWords`, because that run loaded only the library project and the calls live in the
-tests. Outlines of small files still cost more than just reading them. Where symdex returned locations,
-mean precision was 0.85 versus grep's 0.36. The "agent" is a fixed rule, not a model, and tokens are
-estimated as bytes/4. Methodology, the before/after against the 2026-11-02 run, and per-question results
-are in [bench/README.md](bench/README.md).
+22 scripted questions ("where is X defined", "who calls Y", "what is in file Z") across three pinned
+repos: Humanizer (C#, Roslyn), zod (TypeScript), and requests (Python). The "agent" is a fixed rule,
+not a model, and tokens are estimated as bytes/4. Results from the
+[2026-11-03 run](bench/results/2026-11-03.json):
+
+| Measure | symdex | grep, then open the first 5 files hit | grep output only |
+| --- | --- | --- | --- |
+| Context bytes, all 22 questions | 47,660 | 2,357,421 (symdex is 2%) | 197,290 (symdex is 24%) |
+| Questions where symdex used fewer bytes | | 20 of 22 | 10 of 22 |
+| Mean precision of reported locations | 0.85 (0.82 counting the empty answer as 0) | 0.36 | 0.36 |
+| Mean recall | 0.95 | 1.00 (by construction, see below) | 1.00 |
+
+How to read this:
+
+- The symdex column includes the bytes of the line spans an agent would then open (up to 20 spans,
+  12 lines each). The grep columns bound the baseline from both sides: an agent that opens whole files
+  to understand hits pays the middle column; one that answers from `file:line` hits alone pays the
+  right-hand one, but gets roughly two false hits for every real one (string literals, comments,
+  docs, unrelated same-name symbols).
+- Where grep output alone is already small and precise, symdex is comparable or larger. Outlines of
+  small files also cost more than reading the file.
+- Grep's recall is 1.00 because every expected line was chosen to contain the grepped string; it is
+  not a measured advantage. symdex missed one question entirely (callers of `ToFullWords`: that run
+  loaded only the library project and the calls live in the tests).
+- Byte counts were taken on Windows (CRLF output and checkouts), which adds 1 to 3% versus Linux/macOS.
+  Conclusions do not change.
+
+Methodology, scoring rules, latency, and per-question rows are in [bench/README.md](bench/README.md).
 
 ## Building
 

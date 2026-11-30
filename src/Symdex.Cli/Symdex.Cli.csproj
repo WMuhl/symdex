@@ -58,12 +58,16 @@
       <_TreeSitterPrebuiltDir>$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath($(TreeSitterPrebuiltNativeDir)))))</_TreeSitterPrebuiltDir>
       <_TreeSitterLocalNativeDir>$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath($(MSBuildThisFileDirectory), '..\Symdex.TreeSitter\native-build'))))</_TreeSitterLocalNativeDir>
       <_DirSep>$([System.IO.Path]::DirectorySeparatorChar)</_DirSep>
+      <!-- Portable RID (linux-x64), not the distro-specific one (ubuntu.24.04-x64) the SDK may report:
+           the tool's native probe and scripts/smoke-test.* look under runtimes/<portable-rid>/native. -->
+      <_HostRid>$(NETCoreSdkPortableRuntimeIdentifier)</_HostRid>
+      <_HostRid Condition="'$(_HostRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_HostRid>
       <_HostNativeFileName Condition="$(NETCoreSdkRuntimeIdentifier.StartsWith('win'))">symdex_treesitter.dll</_HostNativeFileName>
       <_HostNativeFileName Condition="$(NETCoreSdkRuntimeIdentifier.StartsWith('osx'))">libsymdex_treesitter.dylib</_HostNativeFileName>
       <_HostNativeFileName Condition="'$(_HostNativeFileName)' == ''">libsymdex_treesitter.so</_HostNativeFileName>
       <_HostNativePath>$(_TreeSitterLocalNativeDir)$(_HostNativeFileName)</_HostNativePath>
-      <_HostPackagePath>runtimes/$(NETCoreSdkRuntimeIdentifier)/native/$(_HostNativeFileName)</_HostPackagePath>
-      <_HostPrebuiltPath>$(_TreeSitterPrebuiltDir)$(NETCoreSdkRuntimeIdentifier)$(_DirSep)$(_HostNativeFileName)</_HostPrebuiltPath>
+      <_HostPackagePath>runtimes/$(_HostRid)/native/$(_HostNativeFileName)</_HostPackagePath>
+      <_HostPrebuiltPath>$(_TreeSitterPrebuiltDir)$(_HostRid)$(_DirSep)$(_HostNativeFileName)</_HostPrebuiltPath>
       <_HostAlreadyPacked Condition="Exists('$(_HostPrebuiltPath)')">true</_HostAlreadyPacked>
     </PropertyGroup>
 

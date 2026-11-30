@@ -57,7 +57,7 @@ function Invoke-Captured {
 function Get-MedianMs {
     param([long[]]$Values)
     $sorted = @($Values | Sort-Object)
-    $sorted[[int](($sorted.Count - 1) / 2)]
+    $sorted[[int][Math]::Floor(($sorted.Count - 1) / 2)]
 }
 
 function Convert-ToSet {
@@ -164,7 +164,7 @@ function Get-SymdexHits {
         }
         if ($file -and $start) {
             $hits.Add([pscustomobject]@{
-                File  = (($file -replace '\\', '/').TrimStart('./'))
+                File  = (($file -replace '\\', '/') -replace '^\./', '')
                 Start = $start
                 End   = [Math]::Max($start, $end)
             })
@@ -299,8 +299,19 @@ function Invoke-SymdexQuery {
 
 $commit = (Invoke-Captured 'git' @('rev-parse', 'HEAD') $RepoRoot).Stdout.Trim()
 $machine = Get-MachineInfo
-if (Test-Path $WorkRoot) { Remove-Item -Recurse -Force $WorkRoot }
+# The work root is deleted on every run. Only delete a directory this script created (it carries a
+# marker file) or an empty one, so a mistyped -WorkRoot cannot wipe an unrelated directory.
+$marker = '.symdex-bench-workroot'
+if (Test-Path $WorkRoot) {
+    $isOurs = Test-Path (Join-Path $WorkRoot $marker)
+    $isEmpty = -not (Get-ChildItem -Force -LiteralPath $WorkRoot | Select-Object -First 1)
+    if (-not ($isOurs -or $isEmpty)) {
+        throw "Refusing to delete -WorkRoot '$WorkRoot': it is not empty and was not created by run-bench.ps1."
+    }
+    Remove-Item -Recurse -Force -LiteralPath $WorkRoot
+}
 New-Item -ItemType Directory -Force -Path $WorkRoot | Out-Null
+New-Item -ItemType File -Path (Join-Path $WorkRoot $marker) | Out-Null
 
 $targetResults = [System.Collections.Generic.List[object]]::new()
 $failed = $false
@@ -320,7 +331,8 @@ foreach ($target in @($tasks.targets)) {
     try {
         $clone = Invoke-Captured 'git' @(
             '-c', 'advice.detachedHead=false',
-            'clone', '--depth', '1', '--branch', $target.tag, $target.url, $dest
+            'clone', '--config', 'core.autocrlf=false',
+            '--depth', '1', '--branch', $target.tag, $target.url, $dest
         ) $WorkRoot
         if ($clone.ExitCode -ne 0) { throw "clone failed ($($clone.ExitCode)): $($clone.Stdout) $($clone.Stderr)" }
         $entry.cloneMs = $clone.ElapsedMs

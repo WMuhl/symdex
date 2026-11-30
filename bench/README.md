@@ -11,10 +11,10 @@ Raw rows are in [`results/2026-11-03.json`](results/2026-11-03.json). The previo
 From the repo root, after `dotnet build symdex.sln -c Release`:
 
 ```powershell
-pwsh -NoProfile -File .\bench\run-bench.ps1 -Date 2026-11-03
+pwsh -NoProfile -File ./bench/run-bench.ps1 -Date 2026-11-03
 ```
 
-The script is PowerShell 7 (`#requires -Version 7`). It is not part of `symdex.sln`. Clones go to `$env:TEMP\symdex-bench\work` (override with `-WorkRoot`). That directory is deleted and recreated at the start of every run. `-Only <id>` runs one target. The symdex binary defaults to `src/Symdex.Cli/bin/Release/net10.0/symdex.exe`.
+The script is PowerShell 7 (`#requires -Version 7`). It is not part of `symdex.sln`. Clones go to `symdex-bench/work` under the OS temp directory (override with `-WorkRoot`). That directory is deleted and recreated at the start of every run; the script refuses to delete a non-empty directory it did not create. Clones use `core.autocrlf=false`, so file bytes match the repository on every OS. The 2026-11-03 results predate that change and were measured with CRLF checkouts and CRLF stdout on Windows, which adds 1 to 3% to byte counts compared with a Linux or macOS run. On Linux and macOS the `machine.cpu` and `machine.ramGb` fields are not filled in yet. `-Only <id>` runs one target. The symdex binary defaults to `src/Symdex.Cli/bin/Release/net10.0/symdex` (`symdex.exe` on Windows).
 
 Humanizer is measured twice. The comparable run passes `--solution src/Humanizer/Humanizer.csproj`, same as 2026-11-02. A supplementary run then deletes `.index/`, runs `dotnet restore src/Humanizer.slnx`, and repeats the same seven questions with no `--solution`. That block is labelled `humanizer-autosln` and is not in the 22-question overall.
 
@@ -58,7 +58,7 @@ One expected line changed since 2026-11-02. `refs` of `ZodMiniISODuration` now i
 ### Latency
 
 - **Cold** is the first question's first invocation on a fresh clone after restore and unshallow, with `.index/` absent. It includes process startup, indexing, and that query. Clone, unshallow, and `dotnet restore` are timed separately and are not part of cold time.
-- **Warm** is the median of 5 further invocations of the same question, no file changes. Median is the lower middle of the sorted sample, index `(n-1)/2`. Warm stderr did not contain `reindexed`. The time includes CLI startup and hashing every scanned file. An in-process MCP call was not measured.
+- **Warm** is the median of 5 further invocations of the same question, no file changes. Median is the lower middle of the sorted sample, index `floor((n-1)/2)`. (The 2026-11-03 run used PowerShell's round-half-to-even `[int]` cast, which picks the upper middle for an even sample count; per-question samples have n=5, so only the by-verb aggregates below are affected, by at most a millisecond.) Warm stderr did not contain `reindexed`. The time includes CLI startup and hashing every scanned file. An in-process MCP call was not measured.
 - **Incremental** runs after the scored questions. The watch query is snapshotted, one newline is appended to one file (existing line numbers stay put), and the same query is timed. `watchedLinesDropped` is true when that file had locations before the touch and none after.
 
 A `symdex:` line on the C# cold stderr means Roslyn declined and tree-sitter indexed those files, except `symdex: using '...'`, which reports an auto-discovered solution. The comparable Humanizer run had no `symdex:` line (`roslynFallback: false`). The supplementary run's only `symdex:` line is the `using` note, and `roslynFallback` is false there too.
