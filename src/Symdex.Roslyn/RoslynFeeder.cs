@@ -195,7 +195,10 @@ public sealed class RoslynFeeder : ISymbolFeeder, IDisposable
                 return null;
             }
 
+            // Drain stderr concurrently; an unread redirected pipe can block the child once full.
+            var stderr = process.StandardError.ReadToEndAsync();
             var stdout = process.StandardOutput.ReadToEnd();
+            stderr.GetAwaiter().GetResult();
             process.WaitForExit();
             return process.ExitCode == 0 ? stdout : null;
         }
