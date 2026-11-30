@@ -29,7 +29,8 @@ internal static class CallersCommand
             limit,
             json,
             r => $"{r.Kind} {r.FilePath}:{r.Line}",
-            r => new { r.Kind, r.FilePath, r.Line });
+            r => new { r.Kind, r.FilePath, r.Line },
+            () => db.CountRefsFor(resolved, CallerKinds));
 
         return 0;
     }

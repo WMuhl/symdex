@@ -25,7 +25,8 @@ internal static class RefsCommand
             limit,
             json,
             r => $"{r.Kind} {r.FilePath}:{r.Line}",
-            r => new { r.Kind, r.FilePath, r.Line });
+            r => new { r.Kind, r.FilePath, r.Line },
+            () => db.CountRefsFor(resolved, kindFilter: null));
 
         return 0;
     }

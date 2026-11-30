@@ -2,6 +2,8 @@ using System.Text;
 using System.Text.Json;
 using Symdex.Cli;
 using Symdex.Cli.Commands;
+using Symdex.Cli.Mcp;
+using Symdex.Core;
 
 namespace Symdex.Tests;
 
@@ -45,11 +47,63 @@ public sealed class LimitTests
             var lines = NonEmpty(plain.Stdout);
             Assert.Equal(201, lines.Length);
             Assert.Equal(200, lines.Count(line => !line.StartsWith("... ", StringComparison.Ordinal)));
-            Assert.Equal("... +1 more (narrow the query)", lines[^1]);
+            Assert.Equal("... +10 more (narrow the query)", lines[^1]);
         }
         finally
         {
             Directory.Delete(capped, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Truncation_count_is_exact_beyond_the_hard_cap()
+    {
+        var root = WriteRepo(500);
+        try
+        {
+            var plain = ConsoleCapture.Run(() => FindCommand.Run(root, json: false, limit: 50, "Zed", kind: null, solution: null));
+            Assert.Equal("... +450 more (narrow the query)", NonEmpty(plain.Stdout)[^1]);
+
+            var json = ConsoleCapture.Run(() => FindCommand.Run(root, json: true, limit: 50, "Zed", kind: null, solution: null));
+            using var truncated = JsonDocument.Parse(NonEmpty(json.Stdout)[^1]);
+            Assert.True(truncated.RootElement.GetProperty("truncated").GetBoolean());
+            Assert.Equal(450, truncated.RootElement.GetProperty("more").GetInt32());
+
+            using var db = IndexDatabase.OpenOrCreate(root);
+            var page = IndexQueries.Find(db, "Zed", kind: null, limit: 50);
+            Assert.Equal(50, page.Results.Count);
+            Assert.Equal(450, page.More);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Refs_truncation_count_is_exact_beyond_the_hard_cap()
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-refs-limit-").FullName;
+        try
+        {
+            using var db = IndexDatabase.OpenOrCreate(root);
+            var fileId = db.UpsertFile("a.ts", "hash", Languages.TypeScript, "t");
+            db.ReplaceSymbolsAndRefs(
+                fileId,
+                [new SymbolRow("target", null, SymbolKinds.Function, null, null, 1, 1, null)],
+                Enumerable.Range(1, 300).Select(line => new RefRow("target", line, RefKinds.Call)).ToList());
+
+            var page = IndexQueries.Refs(db, "target", limit: 50);
+
+            Assert.Equal(50, page.Results.Count);
+            Assert.True(page.Truncated);
+            Assert.Equal(250, page.More);
+            Assert.Equal(300, db.CountRefsFor("target", kindFilter: null));
+            Assert.Equal(0, db.CountRefsFor("target", [RefKinds.Implementation]));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 

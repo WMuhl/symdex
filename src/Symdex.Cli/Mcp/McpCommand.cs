@@ -14,9 +14,10 @@ internal static class McpCommand
         // lines, warnings, host logs — must stay off that stream.
         Console.SetOut(Console.Error);
 
-        var session = new IndexSession(repo, solution);
+        IndexSession? session = null;
         try
         {
+            session = new IndexSession(repo, solution);
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
             {
                 Args = [],
@@ -59,7 +60,7 @@ internal static class McpCommand
         }
         finally
         {
-            session.Dispose();
+            session?.Dispose();
         }
     }
 }

@@ -69,7 +69,9 @@ internal static class IndexQueries
 
     public static FindToolResult Find(IndexDatabase db, string query, string? kind, int? limit)
     {
-        var page = PageOf(db.Find(query, NormalizeKind(kind), OutputWriter.HardCapLimit), limit);
+        var normalizedKind = NormalizeKind(kind);
+        var page = PageOf(
+            db.Find(query, normalizedKind, OutputWriter.HardCapLimit), limit, () => db.CountFind(query, normalizedKind));
         var results = page.Results
             .Select(s => new FindSymbol(s.Kind, s.FqName ?? s.Name, s.Signature, s.FilePath, s.StartLine, s.EndLine))
             .ToList();
@@ -114,7 +116,8 @@ internal static class IndexQueries
         }
 
         var resolved = resolution.Resolved!;
-        var page = PageOf(db.RefsFor(resolved, kindFilter, OutputWriter.HardCapLimit), limit);
+        var page = PageOf(
+            db.RefsFor(resolved, kindFilter, OutputWriter.HardCapLimit), limit, () => db.CountRefsFor(resolved, kindFilter));
         var results = page.Results.Select(r => new RefSite(r.Kind, r.FilePath, r.Line)).ToList();
         return new RefToolResult
         {
@@ -125,11 +128,13 @@ internal static class IndexQueries
         };
     }
 
-    private static Page<T> PageOf<T>(IReadOnlyList<T> records, int? limit)
+    // totalCount is only called when records overflows the limit; queries fetch at most
+    // HardCapLimit + 1 rows, so the exact "more" needs a COUNT.
+    private static Page<T> PageOf<T>(IReadOnlyList<T> records, int? limit, Func<int>? totalCount = null)
     {
         var effective = OutputWriter.EffectiveLimit(limit ?? OutputWriter.DefaultLimit);
         var truncated = records.Count > effective;
-        var more = truncated ? records.Count - effective : 0;
+        var more = truncated ? (totalCount?.Invoke() ?? records.Count) - effective : 0;
         return new Page<T>(records.Take(effective).ToList(), truncated, more);
     }
 
