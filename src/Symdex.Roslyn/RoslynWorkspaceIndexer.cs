@@ -96,11 +96,16 @@ internal static class RoslynWorkspaceIndexer
         var documentsByPath = projects
             .SelectMany(p => p.Documents)
             .Where(d => d.FilePath is not null)
-            .GroupBy(d => NormalizePath(d.FilePath!), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(d => NormalizePath(d.FilePath!), FilePathComparer.Comparer)
+            .ToDictionary(g => g.Key, g => g.First(), FilePathComparer.Comparer);
 
-        var changedByPath = request.ChangedFiles.ToDictionary(
-            f => NormalizePath(f.AbsolutePath), f => f.RepoRelativePath, StringComparer.OrdinalIgnoreCase);
+        // Keyed like the file system: Foo.cs and foo.cs are two files on Linux, one on
+        // Windows/macOS. A duplicate key keeps the first entry instead of throwing.
+        var changedByPath = new Dictionary<string, string>(FilePathComparer.Comparer);
+        foreach (var file in request.ChangedFiles)
+        {
+            changedByPath.TryAdd(NormalizePath(file.AbsolutePath), file.RepoRelativePath);
+        }
         var resultsByFile = new Dictionary<string, FileFeedResult>(StringComparer.Ordinal);
         var symbolKeysChanged = request.ExternalRefsStale;
 
@@ -109,7 +114,7 @@ internal static class RoslynWorkspaceIndexer
             var previous = PreviousKeys(request, relativePath);
             if (!documentsByPath.TryGetValue(normalizedPath, out var document))
             {
-                resultsByFile[relativePath] = new FileFeedResult([], []);
+                // Not part of the loaded solution: report nothing, so the next feeder handles it.
                 if (previous.Count > 0)
                 {
                     symbolKeysChanged = true;
@@ -501,7 +506,7 @@ internal static class RoslynWorkspaceIndexer
         var root = Path.GetFullPath(repoRoot);
         var prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (!full.StartsWith(prefix, FilePathComparer.Comparison))
         {
             return null;
         }

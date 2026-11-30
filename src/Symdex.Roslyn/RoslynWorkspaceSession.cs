@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Text;
+using Symdex.Core;
 using Symdex.Core.Feeding;
 
 namespace Symdex.Roslyn;
@@ -12,7 +13,7 @@ namespace Symdex.Roslyn;
 /// </summary>
 internal sealed class RoslynWorkspaceSession : IDisposable
 {
-    private readonly Dictionary<string, DateTime> _stamps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _stamps = new(FilePathComparer.Comparer);
     private MSBuildWorkspace? _workspace;
     private Solution? _solution;
     private string? _solutionPath;
@@ -61,7 +62,7 @@ internal sealed class RoslynWorkspaceSession : IDisposable
             return false;
         }
 
-        if (!string.Equals(_solutionPath, solutionPath, StringComparison.OrdinalIgnoreCase) || !StampsMatch())
+        if (!string.Equals(_solutionPath, solutionPath, FilePathComparer.Comparison) || !StampsMatch())
         {
             return false;
         }
@@ -69,12 +70,20 @@ internal sealed class RoslynWorkspaceSession : IDisposable
         var documents = _solution.Projects
             .SelectMany(p => p.Documents)
             .Where(d => d.FilePath is not null)
-            .GroupBy(d => Path.GetFullPath(d.FilePath!), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(d => Path.GetFullPath(d.FilePath!), FilePathComparer.Comparer)
+            .ToDictionary(g => g.Key, g => g.First().Id, FilePathComparer.Comparer);
+
+        // Only text edits can be applied to the open solution. A document whose file is gone
+        // would stay in it with its old text, so a deletion needs a reload.
+        if (documents.Keys.Any(path => !File.Exists(path)))
+        {
+            return false;
+        }
 
         var next = _solution;
         foreach (var file in request.ChangedFiles)
         {
+            // A new file, or one no project includes yet, is not in the solution: reload.
             var fullPath = Path.GetFullPath(file.AbsolutePath);
             if (!documents.TryGetValue(fullPath, out var documentId))
             {
@@ -88,10 +97,12 @@ internal sealed class RoslynWorkspaceSession : IDisposable
         return true;
     }
 
+    // Files whose change, creation, or removal alters the project graph or its references.
+    // Missing files are stamped too (as the default timestamp), so one appearing later is noticed.
     private void Remember(string solutionPath, Solution solution)
     {
         _stamps.Clear();
-        _stamps[solutionPath] = File.GetLastWriteTimeUtc(solutionPath);
+        Stamp(solutionPath);
         foreach (var project in solution.Projects)
         {
             if (project.FilePath is null)
@@ -100,9 +111,24 @@ internal sealed class RoslynWorkspaceSession : IDisposable
             }
 
             var fullPath = Path.GetFullPath(project.FilePath);
-            _stamps[fullPath] = File.GetLastWriteTimeUtc(fullPath);
+            Stamp(fullPath);
+
+            var projectDir = Path.GetDirectoryName(fullPath)!;
+            Stamp(Path.Combine(projectDir, "obj", "project.assets.json"));
+            for (var dir = projectDir; dir is not null; dir = Path.GetDirectoryName(dir))
+            {
+                foreach (var name in SharedBuildFiles)
+                {
+                    Stamp(Path.Combine(dir, name));
+                }
+            }
         }
     }
+
+    private static readonly string[] SharedBuildFiles =
+        ["Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"];
+
+    private void Stamp(string path) => _stamps[path] = File.GetLastWriteTimeUtc(path);
 
     private bool StampsMatch()
     {
@@ -111,15 +137,9 @@ internal sealed class RoslynWorkspaceSession : IDisposable
             return false;
         }
 
-        foreach (var (path, stamp) in _stamps)
-        {
-            if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) != stamp)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        // GetLastWriteTimeUtc returns a fixed value for a missing file, so a stamped file that was
+        // created or deleted since compares unequal like one that was edited.
+        return _stamps.All(pair => File.GetLastWriteTimeUtc(pair.Key) == pair.Value);
     }
 
     private void Reset()
