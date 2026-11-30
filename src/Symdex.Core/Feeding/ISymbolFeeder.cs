@@ -25,6 +25,13 @@ public sealed record FeedRequest(
 /// Result of a feed attempt. When <see cref="Success"/> is false the caller should fall back
 /// to another feeder (if one is registered) for the same files; <see cref="Warning"/> is a
 /// single human-readable line to print to stderr in that case.
+/// <para>
+/// A successful feeder must put an entry in <see cref="ResultsByFile"/> for every requested file it
+/// handled, even one with no symbols. A requested file with no entry was not handled, for example
+/// a C# file outside the loaded solution, and the caller offers it to the next feeder. A file no
+/// feeder handles is not recorded as indexed, so a later run tries again. Entries for files that
+/// were not requested replace only that file's reference rows.
+/// </para>
 /// </summary>
 public sealed record FeederResult(
     bool Success,

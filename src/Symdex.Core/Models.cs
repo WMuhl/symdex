@@ -1,6 +1,6 @@
 namespace Symdex.Core;
 
-public sealed record FileRecord(long Id, string Path, string Hash, string Lang, string IndexedAt);
+public sealed record FileRecord(long Id, string Path, string Hash, string Lang, string IndexedAt, string Feeder);
 
 /// <summary>A symbol as produced by a feeder, not yet assigned a database id.</summary>
 public sealed record SymbolRow(

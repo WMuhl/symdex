@@ -6,10 +6,43 @@ namespace Symdex.Core;
 public sealed class IndexDatabase : IDisposable
 {
     private readonly SqliteConnection _connection;
+    private SqliteTransaction? _transaction;
 
     private IndexDatabase(SqliteConnection connection)
     {
         _connection = connection;
+    }
+
+    private SqliteCommand CreateCommand()
+    {
+        var command = _connection.CreateCommand();
+        command.Transaction = _transaction;
+        return command;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> in one transaction: every write inside commits together or
+    /// not at all. Calls made while a transaction is already open join it.
+    /// </summary>
+    public void InTransaction(Action work)
+    {
+        if (_transaction is not null)
+        {
+            work();
+            return;
+        }
+
+        using var transaction = _connection.BeginTransaction();
+        _transaction = transaction;
+        try
+        {
+            work();
+            transaction.Commit();
+        }
+        finally
+        {
+            _transaction = null;
+        }
     }
 
     public static string GetIndexDbPath(string repoRoot) =>
@@ -17,6 +50,11 @@ public sealed class IndexDatabase : IDisposable
 
     public static IndexDatabase OpenOrCreate(string repoRoot)
     {
+        if (!Directory.Exists(repoRoot))
+        {
+            throw new DirectoryNotFoundException($"repository path '{repoRoot}' does not exist");
+        }
+
         var dbPath = GetIndexDbPath(repoRoot);
         var dir = Path.GetDirectoryName(dbPath)!;
         Directory.CreateDirectory(dir);
@@ -55,7 +93,7 @@ public sealed class IndexDatabase : IDisposable
 
     public void Rebuild()
     {
-        using var drop = _connection.CreateCommand();
+        using var drop = CreateCommand();
         drop.CommandText = """
             DROP TABLE IF EXISTS symbols_fts;
             DROP TABLE IF EXISTS refs;
@@ -65,11 +103,11 @@ public sealed class IndexDatabase : IDisposable
             """;
         drop.ExecuteNonQuery();
 
-        using var ddl = _connection.CreateCommand();
+        using var ddl = CreateCommand();
         ddl.CommandText = Schema.Ddl;
         ddl.ExecuteNonQuery();
 
-        using var version = _connection.CreateCommand();
+        using var version = CreateCommand();
         version.CommandText = """
             INSERT INTO meta (key, value) VALUES ('schema_version', $version)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value;
@@ -80,7 +118,7 @@ public sealed class IndexDatabase : IDisposable
 
     private int ReadSchemaVersion()
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = "SELECT value FROM meta WHERE key = 'schema_version';";
         var value = cmd.ExecuteScalar();
         return value is string text && int.TryParse(text, out var version) ? version : 0;
@@ -89,8 +127,8 @@ public sealed class IndexDatabase : IDisposable
     public IReadOnlyDictionary<string, FileRecord> GetAllFiles()
     {
         var result = new Dictionary<string, FileRecord>();
-        using var cmd = _connection.CreateCommand();
-        cmd.CommandText = "SELECT id, path, hash, lang, indexed_at FROM files;";
+        using var cmd = CreateCommand();
+        cmd.CommandText = "SELECT id, path, hash, lang, indexed_at, feeder FROM files;";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
@@ -99,7 +137,8 @@ public sealed class IndexDatabase : IDisposable
                 reader.GetString(1),
                 reader.GetString(2),
                 reader.GetString(3),
-                reader.GetString(4));
+                reader.GetString(4),
+                reader.GetString(5));
             result[record.Path] = record;
         }
 
@@ -110,7 +149,7 @@ public sealed class IndexDatabase : IDisposable
     public Dictionary<string, HashSet<string>> GetSymbolIdentities()
     {
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = """
             SELECT f.path, s.kind, s.fqname, s.name
             FROM symbols s
@@ -133,47 +172,49 @@ public sealed class IndexDatabase : IDisposable
         return result;
     }
 
-    public long UpsertFile(string path, string hash, string lang, string indexedAtIso)
+    /// <param name="feeder">Name of the feeder that produced this file's rows.</param>
+    public long UpsertFile(string path, string hash, string lang, string indexedAtIso, string feeder = "")
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = """
-            INSERT INTO files (path, hash, lang, indexed_at) VALUES ($path, $hash, $lang, $indexedAt)
-            ON CONFLICT(path) DO UPDATE SET hash = excluded.hash, lang = excluded.lang, indexed_at = excluded.indexed_at
+            INSERT INTO files (path, hash, lang, indexed_at, feeder) VALUES ($path, $hash, $lang, $indexedAt, $feeder)
+            ON CONFLICT(path) DO UPDATE SET hash = excluded.hash, lang = excluded.lang,
+                indexed_at = excluded.indexed_at, feeder = excluded.feeder
             RETURNING id;
             """;
         cmd.Parameters.AddWithValue("$path", path);
         cmd.Parameters.AddWithValue("$hash", hash);
         cmd.Parameters.AddWithValue("$lang", lang);
         cmd.Parameters.AddWithValue("$indexedAt", indexedAtIso);
+        cmd.Parameters.AddWithValue("$feeder", feeder);
         return (long)cmd.ExecuteScalar()!;
     }
 
     public void DeleteFile(string path)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = "DELETE FROM files WHERE path = $path;";
         cmd.Parameters.AddWithValue("$path", path);
         cmd.ExecuteNonQuery();
     }
 
-    public void ReplaceSymbolsAndRefs(long fileId, IReadOnlyList<SymbolRow> symbols, IReadOnlyList<RefRow> refs)
-    {
-        using var transaction = _connection.BeginTransaction();
+    public void ReplaceSymbolsAndRefs(long fileId, IReadOnlyList<SymbolRow> symbols, IReadOnlyList<RefRow> refs) =>
+        InTransaction(() => ReplaceSymbolsAndRefsCore(fileId, symbols, refs));
 
-        using (var deleteSymbols = _connection.CreateCommand())
+    private void ReplaceSymbolsAndRefsCore(long fileId, IReadOnlyList<SymbolRow> symbols, IReadOnlyList<RefRow> refs)
+    {
+        using (var deleteSymbols = CreateCommand())
         {
-            deleteSymbols.Transaction = transaction;
             deleteSymbols.CommandText = "DELETE FROM symbols WHERE file_id = $fileId;";
             deleteSymbols.Parameters.AddWithValue("$fileId", fileId);
             deleteSymbols.ExecuteNonQuery();
         }
 
-        DeleteRefs(fileId, transaction);
+        DeleteRefs(fileId);
 
         foreach (var symbol in symbols)
         {
-            using var insert = _connection.CreateCommand();
-            insert.Transaction = transaction;
+            using var insert = CreateCommand();
             insert.CommandText = """
                 INSERT OR IGNORE INTO symbols (name, fqname, kind, signature, doc, file_id, start_line, end_line, container)
                 VALUES ($name, $fqname, $kind, $signature, $doc, $fileId, $startLine, $endLine, $container);
@@ -190,26 +231,22 @@ public sealed class IndexDatabase : IDisposable
             insert.ExecuteNonQuery();
         }
 
-        InsertRefs(fileId, refs, transaction);
-
-        transaction.Commit();
+        InsertRefs(fileId, refs);
     }
 
-    private void DeleteRefs(long fileId, SqliteTransaction transaction)
+    private void DeleteRefs(long fileId)
     {
-        using var deleteRefs = _connection.CreateCommand();
-        deleteRefs.Transaction = transaction;
+        using var deleteRefs = CreateCommand();
         deleteRefs.CommandText = "DELETE FROM refs WHERE file_id = $fileId;";
         deleteRefs.Parameters.AddWithValue("$fileId", fileId);
         deleteRefs.ExecuteNonQuery();
     }
 
-    private void InsertRefs(long fileId, IReadOnlyList<RefRow> refs, SqliteTransaction transaction)
+    private void InsertRefs(long fileId, IReadOnlyList<RefRow> refs)
     {
         foreach (var reference in refs)
         {
-            using var insert = _connection.CreateCommand();
-            insert.Transaction = transaction;
+            using var insert = CreateCommand();
             insert.CommandText = """
                 INSERT OR IGNORE INTO refs (symbol_fqname, file_id, line, kind)
                 VALUES ($fqname, $fileId, $line, $kind);
@@ -222,17 +259,16 @@ public sealed class IndexDatabase : IDisposable
         }
     }
 
-    public void ReplaceRefs(long fileId, IReadOnlyList<RefRow> refs)
-    {
-        using var transaction = _connection.BeginTransaction();
-        DeleteRefs(fileId, transaction);
-        InsertRefs(fileId, refs, transaction);
-        transaction.Commit();
-    }
+    public void ReplaceRefs(long fileId, IReadOnlyList<RefRow> refs) =>
+        InTransaction(() =>
+        {
+            DeleteRefs(fileId);
+            InsertRefs(fileId, refs);
+        });
 
     public IReadOnlyList<SymbolRecord> Outline(string repoRelativeFilePath)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = """
             SELECT s.id, s.name, s.fqname, s.kind, s.signature, s.doc, f.path, s.start_line, s.end_line, s.container
             FROM symbols s
@@ -246,7 +282,7 @@ public sealed class IndexDatabase : IDisposable
 
     public IReadOnlyList<RefRecord> AllRefs()
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = """
             SELECT r.symbol_fqname, r.kind, f.path, r.line
             FROM refs r
@@ -269,24 +305,34 @@ public sealed class IndexDatabase : IDisposable
 
     public IReadOnlyList<SymbolRecord> Find(string query, string? kind, int limit)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
+        cmd.CommandText = $"""
+            SELECT s.id, s.name, s.fqname, s.kind, s.signature, s.doc, f.path, s.start_line, s.end_line, s.container
+            {FindFromWhere(query, kind, cmd)}
+            ORDER BY f.path, s.start_line
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", limit + 1); // fetch one extra to detect truncation
+        return ReadSymbols(cmd);
+    }
+
+    /// <summary>Total number of symbols <see cref="Find"/> matches, with no limit.</summary>
+    public int CountFind(string query, string? kind)
+    {
+        using var cmd = CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) {FindFromWhere(query, kind, cmd)};";
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    // Shared by Find and CountFind so the count can never disagree with the rows. Binds its parameters.
+    private static string FindFromWhere(string query, string? kind, SqliteCommand cmd)
+    {
         var kindFilter = kind is null ? "" : "AND s.kind = $kind ";
         var ftsQuery = EscapeFtsQuery(query);
         var ftsClause = ftsQuery is null
             ? ""
             : "OR s.id IN (SELECT rowid FROM symbols_fts WHERE symbols_fts MATCH $ftsQuery)";
-        cmd.CommandText = $"""
-            SELECT s.id, s.name, s.fqname, s.kind, s.signature, s.doc, f.path, s.start_line, s.end_line, s.container
-            FROM symbols s
-            JOIN files f ON f.id = s.file_id
-            WHERE (s.name LIKE $like ESCAPE '\' OR s.fqname LIKE $like ESCAPE '\'
-                {ftsClause})
-            {kindFilter}
-            ORDER BY f.path, s.start_line
-            LIMIT $limit;
-            """;
         cmd.Parameters.AddWithValue("$like", $"%{EscapeLike(query)}%");
-        cmd.Parameters.AddWithValue("$limit", limit + 1); // fetch one extra to detect truncation
         if (ftsQuery is not null)
         {
             cmd.Parameters.AddWithValue("$ftsQuery", ftsQuery);
@@ -297,7 +343,13 @@ public sealed class IndexDatabase : IDisposable
             cmd.Parameters.AddWithValue("$kind", kind);
         }
 
-        return ReadSymbols(cmd);
+        return $"""
+            FROM symbols s
+            JOIN files f ON f.id = s.file_id
+            WHERE (s.name LIKE $like ESCAPE '\' OR s.fqname LIKE $like ESCAPE '\'
+                {ftsClause})
+            {kindFilter}
+            """;
     }
 
     /// <summary>
@@ -341,7 +393,7 @@ public sealed class IndexDatabase : IDisposable
 
     private List<(string Name, string? FqName)> ReadResolutionRows(string exact, string simple, bool includeConstructors)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         var ctorClause = includeConstructors ? "OR name = '.ctor'" : "";
         cmd.CommandText = $"""
             SELECT DISTINCT name, fqname
@@ -363,7 +415,7 @@ public sealed class IndexDatabase : IDisposable
 
     private List<string> ReadKeys(string sql, string exact)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("$exact", exact);
         var results = new List<string>();
@@ -385,34 +437,14 @@ public sealed class IndexDatabase : IDisposable
             return [];
         }
 
-        var kindClause = "";
-        if (kindFilter is { Count: > 0 })
-        {
-            var placeholders = string.Join(", ", kindFilter.Select((_, i) => $"$kind{i}"));
-            kindClause = $"AND r.kind IN ({placeholders}) ";
-        }
-
-        using var cmd = _connection.CreateCommand();
+        using var cmd = CreateCommand();
         cmd.CommandText = $"""
             SELECT r.symbol_fqname, r.kind, f.path, r.line
-            FROM refs r
-            JOIN files f ON f.id = r.file_id
-            WHERE r.symbol_fqname = $key
-            {kindClause}
+            {RefsFromWhere(symbolFqNameOrName, kindFilter, cmd)}
             ORDER BY f.path, r.line, r.kind
             LIMIT $limit;
             """;
-        cmd.Parameters.AddWithValue("$key", symbolFqNameOrName);
         cmd.Parameters.AddWithValue("$limit", limit + 1);
-        if (kindFilter is { Count: > 0 })
-        {
-            var i = 0;
-            foreach (var k in kindFilter)
-            {
-                cmd.Parameters.AddWithValue($"$kind{i}", k);
-                i++;
-            }
-        }
 
         var results = new List<RefRecord>();
         using var reader = cmd.ExecuteReader();
@@ -426,6 +458,42 @@ public sealed class IndexDatabase : IDisposable
         }
 
         return results;
+    }
+
+    /// <summary>Total number of rows <see cref="RefsFor"/> matches, with no limit.</summary>
+    public int CountRefsFor(string? symbolFqNameOrName, IReadOnlyCollection<string>? kindFilter)
+    {
+        if (string.IsNullOrEmpty(symbolFqNameOrName))
+        {
+            return 0;
+        }
+
+        using var cmd = CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) {RefsFromWhere(symbolFqNameOrName, kindFilter, cmd)};";
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    private static string RefsFromWhere(string key, IReadOnlyCollection<string>? kindFilter, SqliteCommand cmd)
+    {
+        var kindClause = "";
+        if (kindFilter is { Count: > 0 })
+        {
+            kindClause = $"AND r.kind IN ({string.Join(", ", kindFilter.Select((_, i) => $"$kind{i}"))}) ";
+            var i = 0;
+            foreach (var k in kindFilter)
+            {
+                cmd.Parameters.AddWithValue($"$kind{i}", k);
+                i++;
+            }
+        }
+
+        cmd.Parameters.AddWithValue("$key", key);
+        return $"""
+            FROM refs r
+            JOIN files f ON f.id = r.file_id
+            WHERE r.symbol_fqname = $key
+            {kindClause}
+            """;
     }
 
     private static IReadOnlyList<SymbolRecord> ReadSymbols(SqliteCommand cmd)

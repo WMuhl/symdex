@@ -3,7 +3,7 @@ namespace Symdex.Core;
 /// <summary>SQL DDL for the per-repo index database. Applied once per connection via <see cref="IndexDatabase"/>.</summary>
 public static class Schema
 {
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const string Ddl = """
         PRAGMA foreign_keys = ON;
@@ -18,7 +18,8 @@ public static class Schema
           path TEXT NOT NULL UNIQUE,
           hash TEXT NOT NULL,
           lang TEXT NOT NULL,
-          indexed_at TEXT NOT NULL
+          indexed_at TEXT NOT NULL,
+          feeder TEXT NOT NULL DEFAULT ''
         );
 
         CREATE TABLE IF NOT EXISTS symbols (
