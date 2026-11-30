@@ -46,8 +46,8 @@ $ symdex refs IPaymentProcessor
 SampleLib.IPaymentProcessor
 reference csharp/SampleLib/CheckoutService.cs:6
 reference csharp/SampleLib/CheckoutService.cs:9
-reference csharp/SampleLib/PaymentProcessor.cs:4
 implementation csharp/SampleLib/PaymentProcessor.cs:4
+reference csharp/SampleLib/PaymentProcessor.cs:4
 ```
 
 ## `symdex callers <fqname-or-name>`

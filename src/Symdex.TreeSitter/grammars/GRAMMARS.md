@@ -1,7 +1,7 @@
 # Vendored grammars
 
 The tree-sitter runtime and language grammars under this directory are copied in, not
-submodules. `scripts/vendor-grammar.ps1` (and `scripts/vendor-grammar.sh`) re-download a
+submodules. `../scripts/vendor-grammar.ps1` (and `../scripts/vendor-grammar.sh`) re-download a
 tag and copy the same file set. After running it, update this file with the tag, commit,
 and file list the script prints.
 

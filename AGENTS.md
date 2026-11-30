@@ -18,7 +18,7 @@ dotnet run --project src/Symdex.Cli -- rebuild
 dotnet run --project src/Symdex.Cli -- mcp
 ```
 
-Global CLI flags: `--repo <path>` (default cwd), `--json`, `--limit <n>` (default 50, hard cap 200), `--solution <path>` (C# feeder only). `refs` and `callers` exit 2 when more than one fully-qualified symbol matches.
+Global CLI flags: `--repo <path>` (default cwd), `--json`, `--limit <n>` (default 50, hard cap 200), `--solution <path>` (C# feeder only). `refs` and `callers` exit 2 when the query matches more than one symbol; the candidates are printed so one can be passed back.
 
 If a build ever fails with a stale MSBuild/VBCSCompiler error after switching SDKs or package
 versions, run `dotnet build-server shutdown` first - lingering build server processes can hold

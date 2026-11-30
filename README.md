@@ -77,7 +77,7 @@ Cursor, in `.cursor/mcp.json`:
 
 | Language | Extensions | Engine | What `refs` / `callers` mean | Requirements |
 | --- | --- | --- | --- | --- |
-| C# | `.cs` | Roslyn (semantic). Tree-sitter if the project cannot be opened or has compile errors. | Roslyn binds the symbol. `refs` lists references and implementations. `callers` lists calls and other references to that symbol. Fully-qualified names look like `SampleLib.IPaymentProcessor` and `System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)`. A short name that matches more than one of those exits 2. The tree-sitter fallback stores no fully-qualified name, and its C# query records `using` directives, not call sites. | One `.sln` at the repo root, or a single `.csproj` there if there is no solution. Otherwise pass `--solution`. The .NET SDK that `dotnet --version` prints in that repo must be installed. A project with package references has to be restored first (`dotnet restore`); an unrestored `PackageReference` fails the workspace load and that run uses tree-sitter. An SDK project with no package references can load without restore. |
+| C# | `.cs` | Roslyn (semantic). Tree-sitter if the project cannot be opened or has compile errors. | Roslyn binds the symbol. `refs` lists references and implementations. `callers` lists calls and other references to that symbol. Fully-qualified names look like `SampleLib.IPaymentProcessor` and `System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)`. A short name that matches more than one of those exits 2. The tree-sitter fallback stores no fully-qualified name, and its C# query records `using` directives, not call sites. | One `.sln`/`.slnx` at the repo root, or a single `.csproj` there. If the root has neither, symdex uses the one `.sln`/`.slnx` it finds up to three directories down and names it on stderr. Pass `--solution` to choose another. The .NET SDK that `dotnet --version` prints in that repo must be installed. A project with package references has to be restored first (`dotnet restore`); an unrestored `PackageReference` fails the workspace load and that run uses tree-sitter. An SDK project with no package references can load without restore. |
 | TypeScript | `.ts`, `.tsx` | tree-sitter. `.ts` uses the typescript grammar. `.tsx` uses the tsx grammar. | Name match, including across files: calls (`foo()`, `obj.foo()`, `new Foo()`, `obj?.foo()`), imports, type names, JSX element names, and other identifiers. `extends` and `implements` are kind `implementation`. Two definitions of the same name share one key. In the sample repo, `refs helper` is the import on `ts/math.ts:1` and the call inside `add`. | The tree-sitter library shipped with the tool or built with symdex. |
 | JavaScript | `.js`, `.jsx` | tree-sitter. `.js` uses the typescript grammar. `.jsx` uses the tsx grammar. A separate JavaScript grammar is not vendored. | Same as TypeScript. | Same as TypeScript. |
 | Python | `.py`, `.pyi` | tree-sitter | Name match, including across files: calls, imports, and other identifiers with that text. Two definitions of the same name share one key. Module-level assignments are stored as kind `export` (the sample's `PI`). | Same as TypeScript. |
@@ -86,7 +86,7 @@ Any compile error in a C# project, or a workspace that does not load, indexes th
 
 ## Commands
 
-`outline`, `find`, `refs`, and `callers` take `--repo <path>` (default: the current directory), `--json` (one JSON object per line), `--limit <n>` (default 50, clamped to 1 through 200), and `--solution <path>` (passed through to the C# feeder). `rebuild` takes `--repo`, `--json`, and `--solution`. `symdex --help` lists them. `refs` and `callers` exit 2 when the name is ambiguous. An unknown name prints nothing and exits 0.
+`outline`, `find`, `refs`, and `callers` take `--repo <path>` (default: the current directory), `--json` (one JSON object per line), `--limit <n>` (default 50, clamped to 1 through 200), and `--solution <path>` (passed through to the C# feeder). `rebuild` takes `--repo`, `--json`, and `--solution`. `symdex --help` lists them. `refs` and `callers` exit 2 when the name is ambiguous. An unknown name prints nothing on stdout, a one-line `symdex: no symbol matched` hint on stderr, and exits 0.
 
 The examples are real output from `tests/fixtures/sample-repo` (C# and TypeScript, restored with `dotnet restore`) and `tests/fixtures/python-sample`. Paths in the output are relative to that fixture. Stderr is omitted; the first command also prints `reindexed N files` there.
 
@@ -123,8 +123,8 @@ symdex refs IPaymentProcessor
 SampleLib.IPaymentProcessor
 reference csharp/SampleLib/CheckoutService.cs:6
 reference csharp/SampleLib/CheckoutService.cs:9
-reference csharp/SampleLib/PaymentProcessor.cs:4
 implementation csharp/SampleLib/PaymentProcessor.cs:4
+reference csharp/SampleLib/PaymentProcessor.cs:4
 ```
 
 `callers` is the same lookup limited to kinds `call` and `reference`. Pass the fully-qualified name when the short name matches more than one symbol. The short name `Charge` exits 2 and prints both candidates on stderr:
@@ -150,8 +150,8 @@ With `--json`, that `refs` query is:
 {"symbol":"SampleLib.IPaymentProcessor"}
 {"kind":"reference","filePath":"csharp/SampleLib/CheckoutService.cs","line":6}
 {"kind":"reference","filePath":"csharp/SampleLib/CheckoutService.cs","line":9}
-{"kind":"reference","filePath":"csharp/SampleLib/PaymentProcessor.cs","line":4}
 {"kind":"implementation","filePath":"csharp/SampleLib/PaymentProcessor.cs","line":4}
+{"kind":"reference","filePath":"csharp/SampleLib/PaymentProcessor.cs","line":4}
 ```
 
 An ambiguous `--json` query prints one object on stdout (`ambiguous`, `query`, `candidates`) and still exits 2. Past `--limit`, a text query adds a line `... +K more (narrow the query)`; JSON adds `{"truncated":true,"more":K}`.
@@ -193,7 +193,7 @@ Discovery uses `git ls-files` when the directory is inside a git work tree, so g
 
 C# is offered to Roslyn first. Roslyn loads the whole solution, which is what cross-file references need, and writes rows only for the files that changed. If that load fails, or any project in the solution has a compile error, those `.cs` files are parsed with tree-sitter instead. TypeScript, JavaScript, and Python are tree-sitter only. The grammars are vendored; provenance is in [src/Symdex.TreeSitter/grammars/GRAMMARS.md](src/Symdex.TreeSitter/grammars/GRAMMARS.md).
 
-If several `.sln` files sit at the repo root, pass `--solution`. The same applies when there is no solution and more than one `.csproj` at the root.
+If several `.sln`/`.slnx` files sit at the repo root (or, with none at the root, more than one within three directories down), pass `--solution`. The same applies when there is no solution and more than one `.csproj` at the root.
 
 ## Compared with other indexes
 

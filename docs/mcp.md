@@ -70,7 +70,7 @@ command = "symdex"
 args = ["mcp"]
 ```
 
-Optional arguments, on any of the configs above: `--repo`, `<path>`, `--solution`, `<path-to-sln-or-csproj>`.
+Optional arguments, on any of the configs above: `--repo <path>` and `--solution <path-to-sln-or-csproj>`.
 
 ## Dev variant
 

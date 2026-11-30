@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TypeScript and JavaScript call sites and identifier references (calls, `new`, optional calls, type names, JSX element names). `extends` and `implements` are stored as `implementation`.
 - Python indexing for `.py` and `.pyi` through the vendored tree-sitter-python grammar (v0.25.0), including cross-file call sites matched by name.
-- `grammars/GRAMMARS.md` and `scripts/vendor-grammar.ps1` / `vendor-grammar.sh`, which re-copy a grammar tag and print the commit and file list to record.
+- `grammars/GRAMMARS.md` and `src/Symdex.TreeSitter/scripts/vendor-grammar.ps1` / `vendor-grammar.sh`, which re-copy a grammar tag and print the commit and file list to record.
 - `symdex mcp`, an MCP server on stdio, with client notes in `docs/mcp.md`. The server reports its assembly version. Tool calls refresh the index before answering.
 - Packaging as a .NET global tool, package id `symdex`, with the tree-sitter library under `runtimes/<rid>/native/` for `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64`, and `osx-arm64`.
 - Release assets for those RIDs: a framework-dependent `symdex-skill-<rid>.zip` (publish output plus the `skill/` folder) and the `.nupkg`. The workflow pushes the package to nuget.org when `NUGET_API_KEY` is set.

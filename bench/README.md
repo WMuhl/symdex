@@ -72,8 +72,8 @@ A `symdex:` line on the C# cold stderr means Roslyn declined and tree-sitter ind
 | CPU | AMD Ryzen 9 9950X3D 16-Core |
 | RAM | 61.58 GB |
 | `dotnet --version` | 10.0.204 (SDKs 8.0.427 and 10.0.204 also installed) |
-| Worktree HEAD at measurement | `f56caef7b88457e9118d29c0f2b98796f4d33021` (`bench/harness`, fast-forwarded to the integration branch) |
-| Binary | `src/Symdex.Cli/bin/Release/net10.0/symdex.exe` built from that commit |
+| Worktree HEAD at measurement | `f56caef7b88457e9118d29c0f2b98796f4d33021` |
+| Binary | `src/Symdex.Cli/bin/Release/net10.0/symdex.exe` (Windows) built from that commit |
 
 `results/2026-11-03.json` records that commit. The results commit adds the JSON and this write-up; it does not change `src/`.
 
