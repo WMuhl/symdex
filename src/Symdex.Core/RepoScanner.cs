@@ -29,6 +29,7 @@ public static class RepoScanner
     public static IReadOnlyList<ScannedFile> Scan(string repoRoot)
     {
         var candidatePaths = TryGitLsFiles(repoRoot) ?? WalkDirectory(repoRoot);
+        var allowedRoots = AllowedRoots(repoRoot);
 
         var results = new List<ScannedFile>();
         foreach (var relativePath in candidatePaths)
@@ -51,7 +52,13 @@ public static class RepoScanner
                 continue;
             }
 
-            var info = new FileInfo(absolutePath);
+            // File.Exists is true for a dangling symlink, and a symlink may point outside the
+            // repo (an untrusted repo could use one to get a private file indexed).
+            if (!IsReadableInsideRepo(absolutePath, allowedRoots, out var info))
+            {
+                continue;
+            }
+
             if (info.Length > MaxFileSizeBytes)
             {
                 continue;
@@ -62,6 +69,37 @@ public static class RepoScanner
 
         return results;
     }
+
+    private static string[] AllowedRoots(string repoRoot)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoRoot));
+        var resolved = new DirectoryInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName;
+        return resolved is null ? [full] : [full, Path.TrimEndingDirectorySeparator(resolved)];
+    }
+
+    // A regular file is always fine. A symlink is indexed only when it resolves to an existing
+    // file under the repo root. A file that vanished or cannot be stat'ed is skipped.
+    private static bool IsReadableInsideRepo(string absolutePath, string[] allowedRoots, out FileInfo info)
+    {
+        info = new FileInfo(absolutePath);
+        try
+        {
+            if (info.LinkTarget is null)
+            {
+                return true;
+            }
+
+            var target = info.ResolveLinkTarget(returnFinalTarget: true);
+            return target is { Exists: true } && allowedRoots.Any(root => IsUnder(target.FullName, root));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsUnder(string path, string root) =>
+        path.StartsWith(root + Path.DirectorySeparatorChar, FilePathComparer.Comparison);
 
     public static string? LanguageForPath(string repoRelativePath)
     {
@@ -96,7 +134,9 @@ public static class RepoScanner
 
         try
         {
-            var psi = new ProcessStartInfo("git", "ls-files --cached --others --exclude-standard -z")
+            // core.fsmonitor is a repo-local setting that names a program git runs; an untrusted
+            // repo must not get to pick one.
+            var psi = new ProcessStartInfo("git", "-c core.fsmonitor=false ls-files --cached --others --exclude-standard -z")
             {
                 WorkingDirectory = repoRoot,
                 RedirectStandardOutput = true,
@@ -111,8 +151,10 @@ public static class RepoScanner
                 return null;
             }
 
+            // Drain stderr concurrently so a chatty git cannot fill the pipe while we block on stdout.
+            var stderr = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
+            stderr.GetAwaiter().GetResult();
             process.WaitForExit();
 
             if (process.ExitCode != 0)
@@ -153,9 +195,26 @@ public static class RepoScanner
 
     private static void WalkDirectoryRecursive(string repoRoot, string currentDir, List<string> results)
     {
-        foreach (var dir in Directory.EnumerateDirectories(currentDir))
+        string[] dirs, files;
+        try
+        {
+            dirs = Directory.GetDirectories(currentDir);
+            files = Directory.GetFiles(currentDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return; // an unreadable directory is skipped, not fatal
+        }
+
+        foreach (var dir in dirs)
         {
             var dirName = Path.GetFileName(dir);
+            // Never follow directory symlinks/junctions: they can loop or leave the repo.
+            if (new DirectoryInfo(dir).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+
             if (SkippedDirNames.Contains(dirName, StringComparer.OrdinalIgnoreCase))
             {
                 continue;
@@ -164,7 +223,7 @@ public static class RepoScanner
             WalkDirectoryRecursive(repoRoot, dir, results);
         }
 
-        foreach (var file in Directory.EnumerateFiles(currentDir))
+        foreach (var file in files)
         {
             results.Add(Path.GetRelativePath(repoRoot, file));
         }

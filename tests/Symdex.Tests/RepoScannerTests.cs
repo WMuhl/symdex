@@ -98,6 +98,124 @@ public sealed class RepoScannerTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Scan_skips_dangling_symlinks_and_symlinks_that_leave_the_repo(bool gitRepo)
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-symlink-scan-").FullName;
+        var outside = Directory.CreateTempSubdirectory("symdex-outside-").FullName;
+        try
+        {
+            if (gitRepo)
+            {
+                RunGit(root, "init -q");
+            }
+
+            Directory.CreateDirectory(Path.Combine(root, "lib"));
+            Write(root, "real.ts", "export const real = 1;\n");
+            Write(outside, "secret.ts", "export const secret = 1;\n");
+            Write(outside, "deep.ts", "export const deep = 1;\n");
+            if (!TrySymlinks(
+                    (Path.Combine(root, "lib", "dangling.ts"), Path.Combine(root, "nowhere.ts"), false),
+                    (Path.Combine(root, "lib", "leak.ts"), Path.Combine(outside, "secret.ts"), false),
+                    (Path.Combine(root, "leakdir"), outside, true),
+                    (Path.Combine(root, "inside.ts"), Path.Combine(root, "real.ts"), false)))
+            {
+                return; // symlinks unavailable on this host
+            }
+
+            var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("real.ts", scanned);
+            Assert.Contains("inside.ts", scanned);
+            Assert.DoesNotContain("lib/dangling.ts", scanned);
+            Assert.DoesNotContain("lib/leak.ts", scanned);
+            Assert.DoesNotContain(scanned, path => path.StartsWith("leakdir/", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Scan_does_not_loop_on_directory_symlink_cycles()
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-loop-scan-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "a"));
+            Write(Path.Combine(root, "a"), "x.ts", "export const x = 1;\n");
+            if (!TrySymlinks((Path.Combine(root, "a", "loop"), root, true)))
+            {
+                return;
+            }
+
+            var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToList();
+
+            Assert.Equal(["a/x.ts"], scanned);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static bool TrySymlinks(params (string Link, string Target, bool IsDirectory)[] links)
+    {
+        try
+        {
+            foreach (var (link, target, isDirectory) in links)
+            {
+                if (isDirectory)
+                {
+                    Directory.CreateSymbolicLink(link, target);
+                }
+                else
+                {
+                    File.CreateSymbolicLink(link, target);
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    [Fact]
+    public void Scan_does_not_run_core_fsmonitor_from_repo_config()
+    {
+        var root = Directory.CreateTempSubdirectory("symdex-fsmonitor-").FullName;
+        var marker = Path.Combine(root, "fsmonitor-ran");
+        try
+        {
+            RunGit(root, "init -q");
+            var hook = Path.Combine(root, "hook.sh");
+            File.WriteAllText(hook, $"#!/bin/sh\ntouch '{marker}'\n");
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            RunGit(root, $"config core.fsmonitor '{hook}'");
+            Write(root, "kept.ts", "export const kept = 1;\n");
+
+            var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToList();
+
+            Assert.Contains("kept.ts", scanned);
+            Assert.False(File.Exists(marker), "git ran the repo-local core.fsmonitor program");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static void Write(string dir, string name, string contents) =>
         File.WriteAllText(Path.Combine(dir, name), contents);
 
