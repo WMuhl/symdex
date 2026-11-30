@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The tree-sitter feeder no longer takes quadratic time in the number of symbols per file. A 1 MB generated file with about 52,000 functions took 170 s to index and now takes under 1 s. Container lookup is a sweep instead of a scan over all symbols, and leading doc comments are found from precomputed line offsets instead of re-decoding the file before every symbol.
 - Roslyn opens a project with the SDK `dotnet --version` resolves in that repository. It previously registered the host process's MSBuild, so a repo restored by another SDK compiled with no reference assemblies and fell back to tree-sitter.
 - `refs` and `callers` prefer an exact fully-qualified name. A query that matches an `fqname` no longer also matches a different symbol that has that string as its short name.
 - Reindexing a changed C# file keeps its references to symbols declared in other files. They were deleted and not written back until a full rebuild.

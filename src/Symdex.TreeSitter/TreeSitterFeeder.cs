@@ -206,49 +206,191 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
 
     private static List<SymbolRow> BuildSymbolRows(byte[] sourceBytes, List<(string Kind, TSNode DefNode, TSNode NameNode)> symbols)
     {
-        var provisional = new List<(string Kind, string Name, string Signature, string? Doc, int StartLine, int EndLine)>();
+        var lines = new SourceLines(sourceBytes);
+        var provisional = new List<(string Kind, string Name, string Signature, string? Doc, int StartLine, int EndLine)>(symbols.Count);
         foreach (var (kind, defNode, nameNode) in symbols)
         {
             var name = GetText(sourceBytes, nameNode);
             var startLine = (int)NativeMethods.ts_node_start_point(defNode).Row + 1;
             var endLine = (int)NativeMethods.ts_node_end_point(defNode).Row + 1;
             var signature = BuildSignature(sourceBytes, defNode);
-            var doc = ExtractDoc(sourceBytes, defNode);
+            var doc = ExtractDoc(lines, defNode);
             provisional.Add((kind, name, signature, doc, startLine, endLine));
         }
 
+        var containers = ResolveContainers(provisional.Select(p => (p.Kind, p.Name, p.StartLine, p.EndLine)).ToList());
         var rows = new List<SymbolRow>(provisional.Count);
-        foreach (var (kind, name, signature, doc, startLine, endLine) in provisional)
+        for (var i = 0; i < provisional.Count; i++)
         {
-            string? container = null;
-            var bestSpan = int.MaxValue;
-            foreach (var candidate in provisional)
-            {
-                if (!ContainerKinds.Contains(candidate.Kind))
-                {
-                    continue;
-                }
-
-                if (candidate.Name == name && candidate.StartLine == startLine && candidate.EndLine == endLine)
-                {
-                    continue; // don't treat a symbol as its own container
-                }
-
-                if (candidate.StartLine <= startLine && endLine <= candidate.EndLine)
-                {
-                    var span = candidate.EndLine - candidate.StartLine;
-                    if (span < bestSpan)
-                    {
-                        bestSpan = span;
-                        container = candidate.Name;
-                    }
-                }
-            }
-
-            rows.Add(new SymbolRow(name, null, kind, signature, doc, startLine, endLine, container));
+            var (kind, name, signature, doc, startLine, endLine) = provisional[i];
+            rows.Add(new SymbolRow(name, null, kind, signature, doc, startLine, endLine, containers[i]));
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// For each symbol, the name of its container: among class/interface/struct/enum symbols whose
+    /// line range encloses the symbol's (and that are not the symbol itself, i.e. same name and
+    /// range), the one with the smallest line span, first in input order on ties. Computed in
+    /// O(n log n) with an offline sweep over start lines and a suffix-min Fenwick tree over end lines.
+    /// </summary>
+    private static string?[] ResolveContainers(List<(string Kind, string Name, int StartLine, int EndLine)> symbols)
+    {
+        var result = new string?[symbols.Count];
+
+        var cands = new List<(int Start, int End, int Index)>();
+        for (var i = 0; i < symbols.Count; i++)
+        {
+            if (ContainerKinds.Contains(symbols[i].Kind))
+            {
+                cands.Add((symbols[i].StartLine, symbols[i].EndLine, i));
+            }
+        }
+
+        if (cands.Count == 0)
+        {
+            return result;
+        }
+
+        cands.Sort((x, y) =>
+        {
+            var c = x.Start.CompareTo(y.Start);
+            if (c != 0)
+            {
+                return c;
+            }
+
+            c = x.End.CompareTo(y.End);
+            return c != 0 ? c : x.Index.CompareTo(y.Index);
+        });
+
+        // Orders by (line span, input index), so the minimum is the tightest, earliest candidate.
+        static long Key(int start, int end, int index) => ((long)(end - start) << 32) | (uint)index;
+
+        // Suffix minima of Key within each run of equal start line (runs are sorted by end line).
+        var runSuffixMin = new long[cands.Count];
+        var runEnd = new int[cands.Count]; // exclusive end of the run containing each position
+        for (var i = cands.Count - 1; i >= 0; i--)
+        {
+            var key = Key(cands[i].Start, cands[i].End, cands[i].Index);
+            if (i + 1 < cands.Count && cands[i + 1].Start == cands[i].Start)
+            {
+                runSuffixMin[i] = Math.Min(key, runSuffixMin[i + 1]);
+                runEnd[i] = runEnd[i + 1];
+            }
+            else
+            {
+                runSuffixMin[i] = key;
+                runEnd[i] = i + 1;
+            }
+        }
+
+        // Per (start, end) pair: the first two candidates (by index) with different names, so a
+        // symbol can find the best same-range candidate that is not itself.
+        var pairs = new Dictionary<(int Start, int End), (int First, int Second)>();
+        foreach (var c in cands.OrderBy(c => c.Index))
+        {
+            var pair = (c.Start, c.End);
+            if (!pairs.TryGetValue(pair, out var entry))
+            {
+                pairs[pair] = (c.Index, -1);
+            }
+            else if (entry.Second < 0 && symbols[entry.First].Name != symbols[c.Index].Name)
+            {
+                pairs[pair] = (entry.First, c.Index);
+            }
+        }
+
+        var ends = cands.Select(c => c.End).Distinct().OrderBy(e => e).ToArray();
+        var fenwick = new long[ends.Length + 1];
+        Array.Fill(fenwick, long.MaxValue);
+
+        void Insert(int end, long key)
+        {
+            // Reversed rank so that a prefix query covers all end lines >= a bound.
+            var pos = ends.Length - Array.BinarySearch(ends, end);
+            for (; pos <= ends.Length; pos += pos & -pos)
+            {
+                if (key < fenwick[pos])
+                {
+                    fenwick[pos] = key;
+                }
+            }
+        }
+
+        long QueryEndAtLeast(int end)
+        {
+            var lb = Array.BinarySearch(ends, end);
+            if (lb < 0)
+            {
+                lb = ~lb;
+            }
+
+            var best = long.MaxValue;
+            for (var pos = ends.Length - lb; pos > 0; pos -= pos & -pos)
+            {
+                best = Math.Min(best, fenwick[pos]);
+            }
+
+            return best;
+        }
+
+        var order = Enumerable.Range(0, symbols.Count).OrderBy(i => symbols[i].StartLine).ToArray();
+        var next = 0;
+        foreach (var i in order)
+        {
+            var (_, name, start, end) = symbols[i];
+
+            // Candidates starting strictly before this symbol.
+            while (next < cands.Count && cands[next].Start < start)
+            {
+                Insert(cands[next].End, Key(cands[next].Start, cands[next].End, cands[next].Index));
+                next++;
+            }
+
+            var best = QueryEndAtLeast(end);
+
+            // Candidates starting on the same line with a strictly later end line.
+            if (next < cands.Count && cands[next].Start == start)
+            {
+                int l = next, h = runEnd[next];
+                while (l < h)
+                {
+                    var mid = (l + h) >>> 1;
+                    if (cands[mid].End > end)
+                    {
+                        h = mid;
+                    }
+                    else
+                    {
+                        l = mid + 1;
+                    }
+                }
+
+                if (l < runEnd[next])
+                {
+                    best = Math.Min(best, runSuffixMin[l]);
+                }
+            }
+
+            // Candidates with exactly the same range, other than the symbol itself (same name).
+            if (pairs.TryGetValue((start, end), out var same))
+            {
+                var pick = symbols[same.First].Name != name ? same.First : same.Second;
+                if (pick >= 0)
+                {
+                    best = Math.Min(best, Key(start, end, pick));
+                }
+            }
+
+            if (best != long.MaxValue)
+            {
+                result[i] = symbols[(int)(best & 0xFFFFFFFF)].Name;
+            }
+        }
+
+        return result;
     }
 
     private static string GetText(byte[] sourceBytes, TSNode node)
@@ -269,12 +411,10 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
         }
         else
         {
-            text = GetText(sourceBytes, defNode);
-            var brace = text.IndexOfAny(['{', ';']);
-            if (brace >= 0)
-            {
-                text = text[..brace];
-            }
+            // '{' and ';' are ASCII, so cutting at the byte is the same as cutting the decoded text.
+            var defEnd = (int)NativeMethods.ts_node_end_byte(defNode);
+            var brace = sourceBytes.AsSpan(defStart, defEnd - defStart).IndexOfAny((byte)'{', (byte)';');
+            text = Encoding.UTF8.GetString(sourceBytes, defStart, brace >= 0 ? brace : defEnd - defStart);
         }
 
         var collapsed = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -310,19 +450,19 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
         "block" or "statement_block" or "class_body" or "declaration_list" or
         "enum_body" or "enum_member_declaration_list" or "accessor_list" or "interface_body";
 
-    private static string? ExtractDoc(byte[] sourceBytes, TSNode defNode)
+    private static string? ExtractDoc(SourceLines lines, TSNode defNode)
     {
         var type = NodeType(defNode);
         if (type is "function_definition" or "class_definition" or "decorated_definition")
         {
-            var docstring = ExtractDocstring(sourceBytes, defNode);
+            var docstring = ExtractDocstring(lines.Bytes, defNode);
             if (docstring is not null)
             {
                 return docstring;
             }
         }
 
-        return ExtractLeadingDoc(sourceBytes, (int)NativeMethods.ts_node_start_byte(defNode));
+        return ExtractLeadingDoc(lines, (int)NativeMethods.ts_node_start_byte(defNode));
     }
 
     private static string? ExtractDocstring(byte[] sourceBytes, TSNode defNode)
@@ -518,15 +658,25 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
         return Marshal.PtrToStringUTF8(ptr) ?? "";
     }
 
-    private static string? ExtractLeadingDoc(byte[] sourceBytes, int nodeStartByte)
+    private static string? ExtractLeadingDoc(SourceLines lines, int nodeStartByte)
     {
-        var textBefore = Encoding.UTF8.GetString(sourceBytes, 0, nodeStartByte);
-        var lines = textBefore.Split('\n');
-
-        var commentLines = new List<string>();
-        for (var i = lines.Length - 2; i >= 0; i--) // skip the (partial) current line
+        var nodeLine = lines.LineIndexOf(nodeStartByte);
+        if (lines.DocCache.TryGetValue(nodeLine, out var cachedDoc))
         {
-            var line = lines[i].Trim();
+            return cachedDoc;
+        }
+
+        var doc = ExtractLeadingDocUncached(lines, nodeLine);
+        lines.DocCache[nodeLine] = doc;
+        return doc;
+    }
+
+    private static string? ExtractLeadingDocUncached(SourceLines lines, int nodeLine)
+    {
+        var commentLines = new List<string>();
+        for (var i = nodeLine - 1; i >= 0; i--) // lines above the one the node starts on
+        {
+            var line = lines.GetLine(i).Trim();
             if (line.Length == 0)
             {
                 break;
@@ -540,12 +690,14 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
                 line.StartsWith("# ", StringComparison.Ordinal) ||
                 line.StartsWith("#\t", StringComparison.Ordinal))
             {
-                commentLines.Insert(0, line);
+                commentLines.Add(line);
                 continue;
             }
 
             break;
         }
+
+        commentLines.Reverse();
 
         if (commentLines.Count == 0)
         {
@@ -583,5 +735,45 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
         }
 
         return s;
+    }
+
+    /// <summary>Line-start byte offsets of a source file, so a line can be found and decoded in O(log n + length).</summary>
+    private sealed class SourceLines
+    {
+        private readonly int[] _lineStarts;
+
+        public SourceLines(byte[] bytes)
+        {
+            Bytes = bytes;
+            var starts = new List<int> { 0 };
+            for (var i = 0; i < bytes.Length; i++)
+            {
+                if (bytes[i] == (byte)'\n')
+                {
+                    starts.Add(i + 1);
+                }
+            }
+
+            _lineStarts = [.. starts];
+        }
+
+        public byte[] Bytes { get; }
+
+        /// <summary>Leading-doc results keyed by the line index a symbol starts on.</summary>
+        public Dictionary<int, string?> DocCache { get; } = [];
+
+        public int LineIndexOf(int byteOffset)
+        {
+            var idx = Array.BinarySearch(_lineStarts, byteOffset);
+            return idx >= 0 ? idx : ~idx - 1;
+        }
+
+        /// <summary>Text of line <paramref name="index"/> without its '\n' (a trailing '\r' is kept).</summary>
+        public string GetLine(int index)
+        {
+            var start = _lineStarts[index];
+            var end = index + 1 < _lineStarts.Length ? _lineStarts[index + 1] - 1 : Bytes.Length;
+            return Encoding.UTF8.GetString(Bytes, start, end - start);
+        }
     }
 }
