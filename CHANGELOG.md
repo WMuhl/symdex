@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Added
 
 - TypeScript and JavaScript call sites and identifier references (calls, `new`, optional calls, type names, JSX element names). `extends` and `implements` are stored as `implementation`.
@@ -67,5 +69,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sample-repo tests, a build/test workflow, and a tag-triggered release workflow that published self-contained single-file zips.
 - MIT license.
 
-[Unreleased]: https://github.com/WMuhl/symdex/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/WMuhl/symdex/releases/tag/v1.0.0
+[Unreleased]: https://github.com/WMuhl/symdex/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/WMuhl/symdex/releases/tag/v1.1.0
