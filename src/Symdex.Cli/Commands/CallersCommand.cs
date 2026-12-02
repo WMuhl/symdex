@@ -15,7 +15,7 @@ internal static class CallersCommand
         switch (resolution.Outcome)
         {
             case ResolveOutcome.NotFound:
-                return 0;
+                return SymbolResolution.ReportNotFound(symbol);
             case ResolveOutcome.Ambiguous:
                 return SymbolResolution.ReportAmbiguous(symbol, resolution.Candidates, json);
         }
@@ -29,7 +29,8 @@ internal static class CallersCommand
             limit,
             json,
             r => $"{r.Kind} {r.FilePath}:{r.Line}",
-            r => new { r.Kind, r.FilePath, r.Line });
+            r => new { r.Kind, r.FilePath, r.Line },
+            () => db.CountRefsFor(resolved, CallerKinds));
 
         return 0;
     }

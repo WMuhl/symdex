@@ -14,7 +14,8 @@ internal static class FindCommand
             limit,
             json,
             s => $"{s.Kind} {s.FqName ?? s.Name} {s.Signature} {s.FilePath}:{s.StartLine}-{s.EndLine}",
-            s => new { s.Kind, FqName = s.FqName ?? s.Name, s.Signature, s.FilePath, s.StartLine, s.EndLine });
+            s => new { s.Kind, FqName = s.FqName ?? s.Name, s.Signature, s.FilePath, s.StartLine, s.EndLine },
+            () => db.CountFind(query, kind));
 
         return 0;
     }

@@ -15,8 +15,13 @@ internal static class OutputWriter
 
     public static int EffectiveLimit(int requestedLimit) => Math.Clamp(requestedLimit, 1, HardCapLimit);
 
+    /// <param name="totalCount">
+    /// Total matches, called only when <paramref name="records"/> has more than the limit. Queries
+    /// fetch at most <see cref="HardCapLimit"/> + 1 rows, so the "+K more" figure needs it.
+    /// </param>
     public static void WriteRecords<T>(
-        IReadOnlyList<T> records, int limit, bool json, Func<T, string> toPlainText, Func<T, object> toJsonObject)
+        IReadOnlyList<T> records, int limit, bool json, Func<T, string> toPlainText, Func<T, object> toJsonObject,
+        Func<int>? totalCount = null)
     {
         var effectiveLimit = EffectiveLimit(limit);
         var shown = records.Take(effectiveLimit).ToList();
@@ -28,7 +33,7 @@ internal static class OutputWriter
 
         if (records.Count > effectiveLimit)
         {
-            var more = records.Count - effectiveLimit;
+            var more = (totalCount?.Invoke() ?? records.Count) - effectiveLimit;
             Console.WriteLine(json
                 ? JsonSerializer.Serialize(new { truncated = true, more }, JsonOptions)
                 : $"... +{more} more (narrow the query)");

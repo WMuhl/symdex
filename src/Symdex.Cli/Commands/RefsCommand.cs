@@ -11,7 +11,7 @@ internal static class RefsCommand
         switch (resolution.Outcome)
         {
             case ResolveOutcome.NotFound:
-                return 0;
+                return SymbolResolution.ReportNotFound(symbol);
             case ResolveOutcome.Ambiguous:
                 return SymbolResolution.ReportAmbiguous(symbol, resolution.Candidates, json);
         }
@@ -25,7 +25,8 @@ internal static class RefsCommand
             limit,
             json,
             r => $"{r.Kind} {r.FilePath}:{r.Line}",
-            r => new { r.Kind, r.FilePath, r.Line });
+            r => new { r.Kind, r.FilePath, r.Line },
+            () => db.CountRefsFor(resolved, kindFilter: null));
 
         return 0;
     }
