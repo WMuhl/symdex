@@ -24,8 +24,6 @@ dotnet tool install -g symdex --add-source <directory-containing-the-nupkg> --ve
 
 **From a release zip.** The same workflow builds `symdex-skill-<rid>.zip` for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, and `win-x64`. Each zip is a framework-dependent publish (not a single file) plus the `skill/` folder, with the tree-sitter library next to the executable. Unzip it and run `symdex` (`symdex.exe` on Windows). The .NET 10 runtime is enough to start that binary. Semantic C# indexing still needs the SDK in the table below.
 
-The 1.0.0 release assets are older: self-contained single-file zips for `linux-x64`, `osx-arm64`, and `win-x64` only, and no `.nupkg`.
-
 **From this checkout** (the `--` keeps `dotnet run` from treating the symdex arguments as its own):
 
 ```bash
