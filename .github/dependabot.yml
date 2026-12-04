@@ -9,11 +9,24 @@ updates:
         patterns:
           - "Microsoft.CodeAnalysis*"
           - "Microsoft.Build*"
+          - "Microsoft.NET.StringTools"
     ignore:
+      # Roslyn tracks the compiler in the .NET 10 SDK; only take it within the major line.
       - dependency-name: "Microsoft.CodeAnalysis*"
         update-types:
           - "version-update:semver-major"
+      # MSBuild packages are compile-time references only (ExcludeAssets="runtime"): the user's
+      # SDK supplies MSBuild at run time. Compiling against a newer MSBuild than the oldest
+      # supported .NET 10 SDK ships can call APIs that SDK lacks (MissingMethodException on
+      # users' machines while CI, on the newest SDK, stays green). Bump these by hand, together
+      # with the minimum SDK. See docs/design-decisions.md.
       - dependency-name: "Microsoft.Build*"
+      - dependency-name: "Microsoft.NET.StringTools"
+      # Stay on the runtime-aligned 10.x line while the project targets net10.0.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "Microsoft.Data.Sqlite"
         update-types:
           - "version-update:semver-major"
     exclude-paths:
