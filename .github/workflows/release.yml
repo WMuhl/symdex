@@ -124,7 +124,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Download native libraries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: native-*
           path: native-downloads
@@ -187,7 +187,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Download nupkg
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nupkg
           path: artifacts/package
@@ -215,14 +215,14 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Download zips
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: zip-*
           path: release-assets
           merge-multiple: true
 
       - name: Download nupkg
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nupkg
           path: release-assets
