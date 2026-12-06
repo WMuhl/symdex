@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A local build, `dotnet pack` without `-p:Version`, `symdex --version`, and the MCP `serverInfo.version` reported `0.1.0` instead of the released version. The version number now lives only in `VersionPrefix` in `Directory.Build.props` (1.1.0). The release workflow fails when the tag is not `v<VersionPrefix>` or `v<VersionPrefix>-<suffix>` and passes only the suffix, and a test keeps `VersionPrefix` equal to the newest release heading in this file.
+- The MCP "no symbol matched" message names the `symdex_find` tool instead of the CLI command `symdex find`.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added
