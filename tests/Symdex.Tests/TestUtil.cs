@@ -87,4 +87,57 @@ internal static class TestUtil
             throw new InvalidOperationException($"dotnet restore failed for '{solutionOrProjectPath}':\n{stdout}\n{stderr}");
         }
     }
+
+    /// <summary>Runs git in <paramref name="root"/> with a fixed identity, so a commit works on a
+    /// machine with no global git config. Throws with git's output when git fails.</summary>
+    public static void RunGit(string root, string args)
+    {
+        var psi = new ProcessStartInfo("git", $"-c user.name=symdex-tests -c user.email=symdex-tests@example.invalid {args}")
+        {
+            WorkingDirectory = root,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var process = Process.Start(psi)!;
+        process.StandardInput.Close();
+        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"git {args} failed:\n{stdout}\n{stderr.GetAwaiter().GetResult()}");
+        }
+    }
+
+    /// <summary>Deletes a directory tree that may hold a git object store. Git writes its objects
+    /// read-only, and <see cref="Directory.Delete(string, bool)"/> refuses those on Windows.</summary>
+    public static void DeleteDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 9)
+            {
+                // A just-exited child process (git, symdex) can hold a handle for a moment on Windows.
+                Thread.Sleep(200);
+            }
+        }
+    }
 }
