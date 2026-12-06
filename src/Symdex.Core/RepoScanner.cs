@@ -26,8 +26,12 @@ public static class RepoScanner
     {
         [".cs"] = Languages.CSharp,
         [".ts"] = Languages.TypeScript,
+        [".mts"] = Languages.TypeScript,
+        [".cts"] = Languages.TypeScript,
         [".tsx"] = Languages.TypeScript,
         [".js"] = Languages.JavaScript,
+        [".mjs"] = Languages.JavaScript,
+        [".cjs"] = Languages.JavaScript,
         [".jsx"] = Languages.JavaScript,
         [".py"] = Languages.Python,
         [".pyi"] = Languages.Python,

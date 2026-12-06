@@ -8,7 +8,7 @@ internal sealed record Grammar(IntPtr Language, TsQuery Query, IReadOnlyList<str
 
 /// <summary>
 /// Maps a file extension to the compiled tree-sitter grammar (language + query + per-pattern kind
-/// list) used to index it. ".js"/".jsx" reuse the typescript/tsx grammars since no separate
+/// list) used to index it. ".js"/".mjs"/".cjs"/".jsx" reuse the typescript/tsx grammars since no separate
 /// tree-sitter-javascript grammar is vendored (see docs/design-decisions.md). ".py"/".pyi"
 /// share the python grammar.
 /// </summary>
@@ -18,6 +18,7 @@ internal static class GrammarRegistry
     private static readonly string[] CSharpPatternKinds =
     [
         SymbolKinds.Class, SymbolKinds.Interface, SymbolKinds.Struct, SymbolKinds.Enum,
+        SymbolKinds.Class, SymbolKinds.Delegate,
         SymbolKinds.Method, SymbolKinds.Method, SymbolKinds.Property, SymbolKinds.Field, "import",
     ];
 
@@ -27,7 +28,9 @@ internal static class GrammarRegistry
     private static readonly string[] TypeScriptPatternKinds =
     [
         SymbolKinds.Class, SymbolKinds.Interface, SymbolKinds.Type, SymbolKinds.Function,
-        SymbolKinds.Method, SymbolKinds.Field, SymbolKinds.Export, "import", "import",
+        SymbolKinds.Method, SymbolKinds.Field, SymbolKinds.Export,
+        SymbolKinds.Enum, SymbolKinds.Class, SymbolKinds.Function, SymbolKinds.Function,
+        "import", "import",
         "call", "call", "call", "call",
         "implementation", "implementation", "implementation", "implementation", "implementation",
         "implementation", "implementation", "implementation", "implementation", "implementation",
@@ -59,9 +62,9 @@ internal static class GrammarRegistry
         return ext switch
         {
             ".cs" => CSharp(),
-            ".ts" => TypeScript(),
+            ".ts" or ".mts" or ".cts" => TypeScript(),
             ".tsx" or ".jsx" => Tsx(),
-            ".js" => TypeScript(),
+            ".js" or ".mjs" or ".cjs" => TypeScript(),
             ".py" or ".pyi" => Python(),
             _ => null,
         };

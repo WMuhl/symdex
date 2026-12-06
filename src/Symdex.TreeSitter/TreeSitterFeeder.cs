@@ -35,6 +35,7 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
     private static readonly byte[] ParameterField = "parameter"u8.ToArray();
     private static readonly byte[] PatternField = "pattern"u8.ToArray();
     private static readonly byte[] LeftField = "left"u8.ToArray();
+    private static readonly byte[] BodyField = "body"u8.ToArray();
 
     public string Name => "tree-sitter";
 
@@ -138,6 +139,11 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
                 if (kind == SymbolKinds.Function && IsDirectClassMember(defNode))
                 {
                     kind = SymbolKinds.Method;
+                }
+
+                if (kind == SymbolKinds.Class && IsRecordStruct(defNode))
+                {
+                    kind = SymbolKinds.Struct;
                 }
 
                 symbols.Add((kind, defNode, nameNode));
@@ -433,7 +439,20 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
                 return (int)NativeMethods.ts_node_start_byte(child);
             }
 
-            if (type is "function_definition" or "class_definition")
+            // An arrow function's body may be an expression, so cut at the body itself. Cutting at
+            // the first `{` instead would stop inside a destructured parameter: `({ label }) => ...`.
+            if (type == "arrow_function")
+            {
+                var body = NativeMethods.ts_node_child_by_field_name(child, BodyField, (uint)BodyField.Length);
+                if (!body.IsNull)
+                {
+                    return (int)NativeMethods.ts_node_start_byte(body);
+                }
+            }
+
+            // Look through a declaration to the function it binds (`const f = function () {}`).
+            if (type is "function_definition" or "class_definition" or "variable_declarator"
+                or "lexical_declaration" or "variable_declaration" or "function_expression" or "generator_function")
             {
                 var inner = FindBodyStart(child);
                 if (inner is not null)
@@ -556,6 +575,10 @@ public sealed class TreeSitterFeeder : ISymbolFeeder
         var parent = NativeMethods.ts_node_parent(defNode);
         return !parent.IsNull && NodeType(parent) == "decorated_definition";
     }
+
+    // `record struct` is a record_declaration with a `struct` keyword token among its children.
+    private static bool IsRecordStruct(TSNode defNode) =>
+        NodeType(defNode) == "record_declaration" && FindChild(defNode, "struct") is not null;
 
     private static bool IsDirectClassMember(TSNode defNode)
     {

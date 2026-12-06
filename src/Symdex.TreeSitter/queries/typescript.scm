@@ -16,6 +16,24 @@
 
 (export_statement (lexical_declaration (variable_declarator name: (identifier) @name))) @def
 
+(enum_declaration name: (identifier) @name) @def
+
+(abstract_class_declaration name: (type_identifier) @name) @def
+
+; A module-level function bound to a name, not exported (exported ones match the export
+; pattern above). Only direct children of the program: a nested helper is a local.
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier) @name
+      value: [(arrow_function) (function_expression) (generator_function)])) @def)
+
+(program
+  (variable_declaration
+    (variable_declarator
+      name: (identifier) @name
+      value: [(arrow_function) (function_expression) (generator_function)])) @def)
+
 (import_statement source: (string) @source) @def
 
 (import_specifier name: (identifier) @source) @def
