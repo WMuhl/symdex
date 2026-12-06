@@ -100,7 +100,7 @@ internal static class IndexQueries
                     Results = [],
                     Truncated = false,
                     More = 0,
-                    Message = $"No symbol matched '{symbol}'. Try symdex find {SymbolNames.FindHintSegment(symbol)}.",
+                    Message = $"No symbol matched '{symbol}'. Try the symdex_find tool with query '{SymbolNames.FindHintSegment(symbol)}'.",
                 };
             case ResolveOutcome.Ambiguous:
                 return new RefToolResult

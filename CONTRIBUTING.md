@@ -77,6 +77,10 @@ Run `dotnet test symdex.sln` and paste the command into the pull request. The te
 
 Behavior changes belong in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 
+## Releasing
+
+The version number is `VersionPrefix` in `Directory.Build.props` and nowhere else. A release pull request sets it to the new version and renames `Unreleased` in the changelog to that version and date; `VersionTests` fails until both agree. After it merges, tag the merge commit `v<VersionPrefix>` (or `v<VersionPrefix>-rc.1` for a prerelease). The release workflow stops if the tag names a different version.
+
 ## Adding a language
 
 Python is the model (`feat(treesitter): vendor tree-sitter-python v0.25.0`, then `feat(treesitter): add Python feeder`, then `test: python fixture`). The vendor scripts were added immediately after, in `chore: grammar provenance manifest and vendor script`, and they encode the file set that commit copied. Use the scripts for the next language.

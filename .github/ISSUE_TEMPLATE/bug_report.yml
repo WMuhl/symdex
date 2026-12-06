@@ -7,7 +7,7 @@ body:
     attributes:
       label: symdex version
       description: Output of `symdex --version` (or `dotnet run --project src/Symdex.Cli -- --version` from a checkout).
-      placeholder: 0.1.0+commit
+      placeholder: 1.2.3+abcdef0
     validations:
       required: true
 
