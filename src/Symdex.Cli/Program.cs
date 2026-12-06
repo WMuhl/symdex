@@ -56,7 +56,7 @@ var nameArgument = new Argument<string>("name")
 };
 var kindOption = new Option<string?>("--kind")
 {
-    Description = "Filter results to this symbol kind",
+    Description = "Filter results to this symbol kind: class, interface, struct, enum, delegate, method, property, field, function, export, or type",
 };
 var find = new Command("find", "Find symbols by name/fqname/doc (substring + FTS)");
 find.Add(nameArgument);

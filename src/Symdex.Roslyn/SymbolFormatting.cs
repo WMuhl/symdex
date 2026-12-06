@@ -24,6 +24,7 @@ internal static class SymbolFormatting
         parameterOptions: SymbolDisplayParameterOptions.IncludeType | SymbolDisplayParameterOptions.IncludeName
                           | SymbolDisplayParameterOptions.IncludeDefaultValue,
         kindOptions: SymbolDisplayKindOptions.IncludeMemberKeyword | SymbolDisplayKindOptions.IncludeTypeKeyword,
+        delegateStyle: SymbolDisplayDelegateStyle.NameAndSignature,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
 
     public static string FqName(ISymbol symbol) => symbol.ToDisplayString(FqNameFormat);
@@ -35,6 +36,7 @@ internal static class SymbolFormatting
         INamedTypeSymbol { TypeKind: TypeKind.Interface } => SymbolKinds.Interface,
         INamedTypeSymbol { TypeKind: TypeKind.Struct } => SymbolKinds.Struct,
         INamedTypeSymbol { TypeKind: TypeKind.Enum } => SymbolKinds.Enum,
+        INamedTypeSymbol { TypeKind: TypeKind.Delegate } => SymbolKinds.Delegate,
         INamedTypeSymbol => SymbolKinds.Class,
         IMethodSymbol => SymbolKinds.Method,
         IPropertySymbol => SymbolKinds.Property,

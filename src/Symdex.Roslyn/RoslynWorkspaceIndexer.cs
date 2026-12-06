@@ -473,6 +473,7 @@ internal static class RoslynWorkspaceIndexer
     private static ISymbol? DeclaredSymbolFor(SyntaxNode node, SemanticModel model) => node switch
     {
         BaseTypeDeclarationSyntax t => model.GetDeclaredSymbol(t),
+        DelegateDeclarationSyntax d => model.GetDeclaredSymbol(d),
         MethodDeclarationSyntax m => model.GetDeclaredSymbol(m),
         ConstructorDeclarationSyntax c => model.GetDeclaredSymbol(c),
         PropertyDeclarationSyntax p => model.GetDeclaredSymbol(p),

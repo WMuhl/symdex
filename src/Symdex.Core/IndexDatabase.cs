@@ -266,6 +266,15 @@ public sealed class IndexDatabase : IDisposable
             InsertRefs(fileId, refs);
         });
 
+    /// <summary>Whether the file is in the index, with or without symbols.</summary>
+    public bool HasFile(string repoRelativeFilePath)
+    {
+        using var cmd = CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM files WHERE path = $path LIMIT 1;";
+        cmd.Parameters.AddWithValue("$path", repoRelativeFilePath);
+        return cmd.ExecuteScalar() is not null;
+    }
+
     public IReadOnlyList<SymbolRecord> Outline(string repoRelativeFilePath)
     {
         using var cmd = CreateCommand();

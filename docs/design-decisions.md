@@ -80,7 +80,7 @@ When nothing matches, stderr gets one line of the form `symdex: no symbol matche
 
 ## `.js` and `.jsx` use the TypeScript grammars
 
-The vendored grammars are tree-sitter-c-sharp, tree-sitter-typescript (typescript and tsx), and tree-sitter-python. There is no tree-sitter-javascript grammar in the tree. `.ts` and `.js` are parsed with the typescript grammar. `.tsx` and `.jsx` are parsed with the tsx grammar. Both grammars accept the JavaScript those extensions contain. The typescript and tsx grammars share `queries/typescript.scm`. JSX tag names are `identifier` nodes, so that query does not mention `jsx_*` types. Those node types exist only in the tsx grammar, and a pattern that names one fails to compile for `.ts` and `.js`.
+The vendored grammars are tree-sitter-c-sharp, tree-sitter-typescript (typescript and tsx), and tree-sitter-python. There is no tree-sitter-javascript grammar in the tree. `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, and `.cjs` are parsed with the typescript grammar. `.tsx` and `.jsx` are parsed with the tsx grammar. Both grammars accept the JavaScript those extensions contain. The typescript and tsx grammars share `queries/typescript.scm`. JSX tag names are `identifier` nodes, so that query does not mention `jsx_*` types. Those node types exist only in the tsx grammar, and a pattern that names one fails to compile for `.ts` and `.js`.
 
 ## SQLite pooling is off
 

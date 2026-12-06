@@ -55,9 +55,7 @@ internal static class IndexQueries
         var results = page.Results
             .Select(s => new OutlineSymbol(s.Kind, s.Name, s.Signature, s.StartLine, s.EndLine))
             .ToList();
-        string? message = results.Count == 0
-            ? $"No symbols for '{relative}'. Pass a repo-relative path (forward slashes) or an absolute path."
-            : null;
+        string? message = results.Count == 0 ? OutlineCommand.EmptyOutlineReason(db, relative) : null;
         return new OutlineToolResult
         {
             Results = results,
