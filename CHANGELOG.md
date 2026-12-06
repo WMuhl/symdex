@@ -14,15 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - C# `delegate` declarations, kind `delegate`, under Roslyn and the tree-sitter fallback. The tree-sitter fallback also indexes `record` and `record class` (kind `class`) and `record struct` (kind `struct`), as Roslyn already did.
 - `outline` of a file with no symbols says why on stderr (and in the MCP `message`): the file is indexed but declares nothing, as with a C# file of top-level statements, or it is not in the index.
 
+### Changed
+
+- The project is renamed SymonDex. The NuGet package id, tool command, and assembly are `symondex` (was `symdex`); the MCP server is `symondex` and its tools are `symondex_outline`, `symondex_find`, `symondex_refs`, and `symondex_callers` (were `symdex_*`); the skill is `symondex`; release assets are `symondex-skill-<rid>.zip` and `symondex.<version>.nupkg`; stderr lines start with `symondex:`; the native library is `symondex_treesitter`; projects and namespaces are `SymonDex.*`. To move over, uninstall the `symdex` tool, install `symondex`, and update MCP client configs and any copied `skill/` folder. The index is unchanged (`.index/code.db`, same schema), so an existing index is reused as is.
+
 ### Fixed
 
-- `symdex mcp` no longer hangs on the first tool call in a git repository on Windows. The child `git` and `dotnet` processes inherited the server's stdin, which is the MCP client's pipe, and `git` blocked on it. Both now get their own stdin, closed at start.
+- `symondex mcp` no longer hangs on the first tool call in a git repository on Windows. The child `git` and `dotnet` processes inherited the server's stdin, which is the MCP client's pipe, and `git` blocked on it. Both now get their own stdin, closed at start.
 - `.gitignore` is respected in a linked git worktree. There `.git` is a file, not a directory, so the scanner did not run `git ls-files` and indexed ignored and untracked output.
-- A local build, `dotnet pack` without `-p:Version`, `symdex --version`, and the MCP `serverInfo.version` reported `0.1.0` instead of the released version. The version number now lives only in `VersionPrefix` in `Directory.Build.props` (1.1.0). The release workflow fails when the tag is not `v<VersionPrefix>` or `v<VersionPrefix>-<suffix>` and passes only the suffix, and a test keeps `VersionPrefix` equal to the newest release heading in this file.
-- The MCP "no symbol matched" message names the `symdex_find` tool instead of the CLI command `symdex find`.
+- A local build, `dotnet pack` without `-p:Version`, `symondex --version`, and the MCP `serverInfo.version` reported `0.1.0` instead of the released version. The version number now lives only in `VersionPrefix` in `Directory.Build.props` (1.1.0). The release workflow fails when the tag is not `v<VersionPrefix>` or `v<VersionPrefix>-<suffix>` and passes only the suffix, and a test keeps `VersionPrefix` equal to the newest release heading in this file.
+- The MCP "no symbol matched" message names the `symondex_find` tool instead of the CLI command `symondex find`.
 - The signature of an arrow function with destructured parameters, such as a React component `export const Button = ({ label }: Props) => {`, was cut at the first `{` (`export const Button = (`). It now runs up to the function body.
 
-Files indexed before this version keep their old symbols until they change; `symdex rebuild` picks up the new declarations everywhere.
+Files indexed before this version keep their old symbols until they change; `symondex rebuild` picks up the new declarations everywhere.
 
 ## [1.1.0] - 2026-12-02
 

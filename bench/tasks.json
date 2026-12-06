@@ -8,7 +8,7 @@
     "tokenDivisor": 4,
     "output": "json"
   },
-  "scoring": "Expected locations are the answer to the natural-language question (file:line, repo-relative, forward slashes), not the rows a tool's matcher is specified to emit. Symdex predictions are the unique file:startLine (find/outline) or file:line (refs/callers) values in the JSON it prints at --limit 50. Identical spans are read once. The first 20 distinct spans are read, each capped at 12 lines, overlapping spans in a file are merged for byte counts, and tool calls are 1 plus the merged span count. Grep predictions are the unique file:line hits from `git grep -n -I -F -- <term>` over the whole clone. The baseline then reads, in full, every distinct file among the first 5 hits. Outline questions use a full-file read instead of grep: recall is how many expected lines sit in that file, and precision is null because the read does not extract locations. Tokens are bytes/4. A symdex: stderr line on the C# cold run means Roslyn fell back, except a line that only reports an auto-discovered solution (`symdex: using '...'`). The humanizer-autosln block is supplementary and is not included in the 22-question overall.",
+  "scoring": "Expected locations are the answer to the natural-language question (file:line, repo-relative, forward slashes), not the rows a tool's matcher is specified to emit. SymonDex predictions are the unique file:startLine (find/outline) or file:line (refs/callers) values in the JSON it prints at --limit 50. Identical spans are read once. The first 20 distinct spans are read, each capped at 12 lines, overlapping spans in a file are merged for byte counts, and tool calls are 1 plus the merged span count. Grep predictions are the unique file:line hits from `git grep -n -I -F -- <term>` over the whole clone. The baseline then reads, in full, every distinct file among the first 5 hits. Outline questions use a full-file read instead of grep: recall is how many expected lines sit in that file, and precision is null because the read does not extract locations. Tokens are bytes/4. A symondex: stderr line on the C# cold run means Roslyn fell back, except a line that only reports an auto-discovered solution (`symondex: using '...'`). The humanizer-autosln block is supplementary and is not included in the 22-question overall.",
   "targets": [
     {
       "id": "humanizer",
@@ -17,8 +17,8 @@
       "tag": "v3.0.10",
       "commit": "90f0cb1d7427635f38b46350bb1dc5fca2164f2d",
       "unshallow": true,
-      "unshallowReason": "A depth-1 clone makes MSBuildWorkspace fail: Nerdbank.GitVersioning cannot compute version height, Roslyn aborts, and symdex falls back to tree-sitter. The harness unshallows before restore.",
-      "symdexArgs": ["--solution", "src/Humanizer/Humanizer.csproj"],
+      "unshallowReason": "A depth-1 clone makes MSBuildWorkspace fail: Nerdbank.GitVersioning cannot compute version height, Roslyn aborts, and symondex falls back to tree-sitter. The harness unshallows before restore.",
+      "symondexArgs": ["--solution", "src/Humanizer/Humanizer.csproj"],
       "prep": [
         { "file": "dotnet", "args": ["restore", "src/Humanizer/Humanizer.csproj"] }
       ],
@@ -30,7 +30,7 @@
       },
       "supplementary": {
         "id": "humanizer-autosln",
-        "label": "Same Humanizer commit and questions, no --solution. Prep is dotnet restore src/Humanizer.slnx. Symdex auto-discovers that solution, which includes test projects. Not part of the 22-question overall.",
+        "label": "Same Humanizer commit and questions, no --solution. Prep is dotnet restore src/Humanizer.slnx. SymonDex auto-discovers that solution, which includes test projects. Not part of the 22-question overall.",
         "prep": [
           { "file": "dotnet", "args": ["restore", "src/Humanizer.slnx"] }
         ]
@@ -226,7 +226,7 @@
       "tag": "v4.6.7",
       "commit": "b500a2ee95134f81d74da7911d7378dd2853d042",
       "unshallow": false,
-      "symdexArgs": [],
+      "symondexArgs": [],
       "prep": [],
       "incremental": {
         "touch": "packages/zod/src/v4/mini/iso.ts",
@@ -348,7 +348,7 @@
       "tag": "v2.32.5",
       "commit": "b25c87d7cb8d6a18a37fa12442b5f883f9e41741",
       "unshallow": false,
-      "symdexArgs": [],
+      "symondexArgs": [],
       "prep": [],
       "incremental": {
         "touch": "src/requests/sessions.py",

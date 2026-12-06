@@ -76,7 +76,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Build native library
-        run: dotnet build src/Symdex.TreeSitter/Symdex.TreeSitter.csproj -c Release
+        run: dotnet build src/SymonDex.TreeSitter/SymonDex.TreeSitter.csproj -c Release
 
       - name: Stage native library
         shell: bash
@@ -85,8 +85,8 @@ jobs:
           stage="native-stage/${{ matrix.rid }}"
           mkdir -p "$stage"
           copied=0
-          for name in symdex_treesitter.dll libsymdex_treesitter.so libsymdex_treesitter.dylib; do
-            src="src/Symdex.TreeSitter/native-build/$name"
+          for name in symondex_treesitter.dll libsymondex_treesitter.so libsymondex_treesitter.dylib; do
+            src="src/SymonDex.TreeSitter/native-build/$name"
             if [ -f "$src" ]; then
               cp "$src" "$stage/"
               copied=$((copied + 1))
@@ -107,7 +107,7 @@ jobs:
       - name: Publish framework-dependent (${{ matrix.rid }})
         shell: bash
         run: >
-          dotnet publish src/Symdex.Cli/Symdex.Cli.csproj
+          dotnet publish src/SymonDex.Cli/SymonDex.Cli.csproj
           -c Release
           -r ${{ matrix.rid }}
           --self-contained false
@@ -130,19 +130,19 @@ jobs:
         run: |
           set -eu
           cd "stage/${{ matrix.rid }}"
-          zip -r "../../symdex-skill-${{ matrix.rid }}.zip" .
+          zip -r "../../symondex-skill-${{ matrix.rid }}.zip" .
 
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path "stage/${{ matrix.rid }}/*" -DestinationPath "symdex-skill-${{ matrix.rid }}.zip"
+          Compress-Archive -Path "stage/${{ matrix.rid }}/*" -DestinationPath "symondex-skill-${{ matrix.rid }}.zip"
 
       - name: Upload zip
         uses: actions/upload-artifact@v7
         with:
           name: zip-${{ matrix.rid }}
-          path: symdex-skill-${{ matrix.rid }}.zip
+          path: symondex-skill-${{ matrix.rid }}.zip
           if-no-files-found: error
 
   pack:
@@ -187,7 +187,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          dotnet pack src/Symdex.Cli/Symdex.Cli.csproj -c Release \
+          dotnet pack src/SymonDex.Cli/SymonDex.Cli.csproj -c Release \
             -p:VersionSuffix="${{ needs.version.outputs.suffix }}" \
             -p:TreeSitterPrebuiltNativeDir="$PWD/artifacts/rid-natives" \
             -o artifacts/package

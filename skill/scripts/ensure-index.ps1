@@ -1,17 +1,17 @@
 # Triggers the first index build for the current repo. The index self-manages after this -
-# every symdex verb re-hashes changed files and refreshes the database inline - so this script
+# every symondex verb re-hashes changed files and refreshes the database inline - so this script
 # only needs to run once (e.g. right after the skill is installed) and is safe to re-run.
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SkillDir = Split-Path -Parent $ScriptDir
 $SkillParent = Split-Path -Parent $SkillDir
 
-function Find-Symdex {
+function Find-SymonDex {
     $candidates = @(
-        (Join-Path $SkillParent "symdex.exe"),
-        (Join-Path $SkillParent "symdex"),
-        (Join-Path $SkillDir "symdex.exe"),
-        (Join-Path $SkillDir "symdex")
+        (Join-Path $SkillParent "symondex.exe"),
+        (Join-Path $SkillParent "symondex"),
+        (Join-Path $SkillDir "symondex.exe"),
+        (Join-Path $SkillDir "symondex")
     )
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate) {
@@ -19,7 +19,7 @@ function Find-Symdex {
         }
     }
 
-    $onPath = Get-Command symdex -ErrorAction SilentlyContinue |
+    $onPath = Get-Command symondex -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandType -eq "Application" } |
         Select-Object -First 1
     if ($onPath -and $onPath.Source) {
@@ -37,7 +37,7 @@ function Find-Symdex {
         $toolHomes += (Join-Path $env:HOME ".dotnet")
     }
     foreach ($home in $toolHomes) {
-        foreach ($name in @("symdex.exe", "symdex")) {
+        foreach ($name in @("symondex.exe", "symondex")) {
             $candidate = Join-Path (Join-Path $home "tools") $name
             if (Test-Path -LiteralPath $candidate) {
                 return $candidate
@@ -48,14 +48,14 @@ function Find-Symdex {
     return $null
 }
 
-$symdex = Find-Symdex
-if (-not $symdex) {
-    [Console]::Error.WriteLine("ensure-index: could not find the symdex binary next to the skill, on PATH, or as a dotnet tool; skipping.")
+$symondex = Find-SymonDex
+if (-not $symondex) {
+    [Console]::Error.WriteLine("ensure-index: could not find the symondex binary next to the skill, on PATH, or as a dotnet tool; skipping.")
     exit 0
 }
 
 try {
-    & $symdex find --limit 1 x *> $null
+    & $symondex find --limit 1 x *> $null
 } catch {
 }
 

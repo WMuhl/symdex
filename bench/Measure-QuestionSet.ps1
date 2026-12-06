@@ -15,14 +15,14 @@ function Measure-QuestionSet {
         $qArgs = @($question.args)
         $defaultFile = $question.file
         if ($null -eq $coldEntry) {
-            $cold = Invoke-SymdexQuery $Dest $Prefix $limit $question.verb $qArgs
+            $cold = Invoke-SymonDexQuery $Dest $Prefix $limit $question.verb $qArgs
             $warns = [System.Collections.Generic.List[string]]::new()
             foreach ($errLine in ($cold.Stderr -split "`r?`n")) {
-                if ($errLine.TrimStart().StartsWith('symdex:')) { $warns.Add($errLine.Trim()) }
+                if ($errLine.TrimStart().StartsWith('symondex:')) { $warns.Add($errLine.Trim()) }
             }
             $reindexedFiles = $null
             if ($cold.Stderr -match 'reindexed (\d+) files') { $reindexedFiles = [int]$Matches[1] }
-            $fallback = @($warns | Where-Object { $_ -notmatch "^symdex: using '" })
+            $fallback = @($warns | Where-Object { $_ -notmatch "^symondex: using '" })
             $coldEntry = [ordered]@{
                 question = $question.id
                 elapsedMs = $cold.ElapsedMs
@@ -38,10 +38,10 @@ function Measure-QuestionSet {
         $warm = @()
         $last = $null
         for ($i = 0; $i -lt [int]$rules.warmRuns; $i++) {
-            $last = Invoke-SymdexQuery $Dest $Prefix $limit $question.verb $qArgs
+            $last = Invoke-SymonDexQuery $Dest $Prefix $limit $question.verb $qArgs
             $warm += [long]$last.ElapsedMs
         }
-        $parsed = Get-SymdexHits $last.Stdout $defaultFile
+        $parsed = Get-SymonDexHits $last.Stdout $defaultFile
         $pred = [System.Collections.Generic.List[string]]::new()
         foreach ($hit in $parsed.Hits) { [void]$pred.Add("$($hit.File):$($hit.Start)") }
         $uniquePred = @($pred | Sort-Object -Unique)
@@ -135,7 +135,7 @@ function Measure-QuestionSet {
             ambiguous = [bool]$parsed.Ambiguous
             rawLocations = $parsed.Hits.Count
             uniqueLocations = $uniquePred.Count
-            symdex = [ordered]@{
+            symondex = [ordered]@{
                 stdoutBytes = $stdoutBytes
                 spanBytes = $spanBytes
                 totalBytes = $symTotal

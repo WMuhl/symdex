@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a locally packed symdex nupkg and checks that the Roslyn feeder and the
+# Installs a locally packed symondex nupkg and checks that the Roslyn feeder and the
 # tree-sitter native library both work from the dotnet tool layout.
 set -eu
 
@@ -18,9 +18,9 @@ fail() {
 nupkg=${1:-}
 if [ -z "$nupkg" ]; then
   newest=""
-  for dir in "$root/artifacts/package" "$root/src/Symdex.Cli/bin/Release"; do
+  for dir in "$root/artifacts/package" "$root/src/SymonDex.Cli/bin/Release"; do
     if [ -d "$dir" ]; then
-      for candidate in "$dir"/symdex.*.nupkg; do
+      for candidate in "$dir"/symondex.*.nupkg; do
         [ -f "$candidate" ] || continue
         case "$candidate" in
           *.symbols.nupkg) continue ;;
@@ -33,15 +33,15 @@ if [ -z "$nupkg" ]; then
   done
   nupkg=$newest
 fi
-[ -n "$nupkg" ] && [ -f "$nupkg" ] || fail "no symdex nupkg found; pass a path or pack into artifacts/package"
+[ -n "$nupkg" ] && [ -f "$nupkg" ] || fail "no symondex nupkg found; pass a path or pack into artifacts/package"
 nupkg=$(CDPATH= cd -- "$(dirname "$nupkg")" && pwd)/$(basename "$nupkg")
 
 base=$(basename "$nupkg")
 case "$base" in
-  symdex.*.nupkg) ;;
-  *) fail "expected symdex.<version>.nupkg, got $base" ;;
+  symondex.*.nupkg) ;;
+  *) fail "expected symondex.<version>.nupkg, got $base" ;;
 esac
-version=${base#symdex.}
+version=${base#symondex.}
 version=${version%.nupkg}
 source_dir=$(CDPATH= cd -- "$(dirname "$nupkg")" && pwd)
 
@@ -52,11 +52,11 @@ case "$(uname -m)" in
 esac
 case "$(uname -s)" in
   Linux)
-    native_name=libsymdex_treesitter.so
+    native_name=libsymondex_treesitter.so
     rid="linux-$rid_arch"
     ;;
   Darwin)
-    native_name=libsymdex_treesitter.dylib
+    native_name=libsymondex_treesitter.dylib
     rid="osx-$rid_arch"
     ;;
   *) fail "unsupported OS $(uname -s)" ;;
@@ -81,10 +81,10 @@ cat > "$work/nuget.config" <<EOF
 </configuration>
 EOF
 
-echo "smoke: installing symdex $version from $nupkg"
-dotnet tool install symdex --tool-path "$work/tool" --configfile "$work/nuget.config" --version "$version"
-exe="$work/tool/symdex"
-[ -x "$exe" ] || fail "symdex was not installed into $work/tool"
+echo "smoke: installing symondex $version from $nupkg"
+dotnet tool install symondex --tool-path "$work/tool" --configfile "$work/nuget.config" --version "$version"
+exe="$work/tool/symondex"
+[ -x "$exe" ] || fail "symondex was not installed into $work/tool"
 
 native=$(find "$work/tool" -type f -path "*/runtimes/$rid/native/$native_name" | head -n 1)
 [ -n "$native" ] || fail "$rid native library $native_name missing from the tool install"
@@ -99,7 +99,7 @@ dotnet restore "$work/sample-repo/SampleRepo.sln" --verbosity minimal
 stdout="$work/stdout.txt"
 stderr="$work/stderr.txt"
 
-run_symdex() {
+run_symondex() {
   set +e
   "$exe" "$@" >"$stdout" 2>"$stderr"
   code=$?
@@ -112,8 +112,8 @@ run_symdex() {
     cat "$stderr" >&2
     exit 1
   fi
-  if grep -q 'symdex:' "$stderr"; then
-    echo "smoke: symdex warning (Roslyn or native fallback) from: $*" >&2
+  if grep -q 'symondex:' "$stderr"; then
+    echo "smoke: symondex warning (Roslyn or native fallback) from: $*" >&2
     cat "$stderr" >&2
     echo "STDOUT:" >&2
     cat "$stdout" >&2
@@ -122,7 +122,7 @@ run_symdex() {
 }
 
 echo "smoke: refs IPaymentProcessor"
-run_symdex refs IPaymentProcessor --json --repo "$work/sample-repo"
+run_symondex refs IPaymentProcessor --json --repo "$work/sample-repo"
 if ! grep -E '"kind"[[:space:]]*:[[:space:]]*"implementation"' "$stdout" | grep -q 'SampleLib/PaymentProcessor\.cs'; then
   echo "smoke: refs JSON has no Roslyn implementation of IPaymentProcessor" >&2
   cat "$stdout" >&2
@@ -136,12 +136,12 @@ if [ -s "$stderr" ]; then
 fi
 
 echo "smoke: outline math.ts"
-run_symdex outline "$work/sample-repo/ts/math.ts" --repo "$work/sample-repo"
+run_symondex outline "$work/sample-repo/ts/math.ts" --repo "$work/sample-repo"
 grep -q 'add' "$stdout" || fail "outline of math.ts did not contain add"
 cat "$stdout"
 
 echo "smoke: outline calc.py"
-run_symdex outline "$work/python-sample/calc.py" --repo "$work/python-sample"
+run_symondex outline "$work/python-sample/calc.py" --repo "$work/python-sample"
 grep -q 'Calculator' "$stdout" || fail "outline of calc.py did not contain Calculator"
 cat "$stdout"
 

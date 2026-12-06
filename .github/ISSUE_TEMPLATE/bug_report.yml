@@ -1,12 +1,12 @@
 name: Bug report
-description: A symdex command returned the wrong result, crashed, or indexed the wrong files.
+description: A symondex command returned the wrong result, crashed, or indexed the wrong files.
 title: "bug: "
 body:
   - type: input
     id: version
     attributes:
-      label: symdex version
-      description: Output of `symdex --version` (or `dotnet run --project src/Symdex.Cli -- --version` from a checkout).
+      label: symondex version
+      description: Output of `symondex --version` (or `dotnet run --project src/SymonDex.Cli -- --version` from a checkout).
       placeholder: 1.2.3+abcdef0
     validations:
       required: true
@@ -70,7 +70,7 @@ body:
     id: stderr
     attributes:
       label: stderr
-      description: Anything printed on stderr, including `reindexed N files` and lines that start with `symdex:`.
+      description: Anything printed on stderr, including `reindexed N files` and lines that start with `symondex:`.
       render: text
     validations:
       required: false

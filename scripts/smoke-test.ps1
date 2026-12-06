@@ -1,4 +1,4 @@
-# Installs a locally packed symdex nupkg and checks that the Roslyn feeder and the
+# Installs a locally packed symondex nupkg and checks that the Roslyn feeder and the
 # tree-sitter native library both work from the dotnet tool layout.
 param(
     [Parameter(Position = 0)]
@@ -34,25 +34,25 @@ $RepoRoot = (Resolve-Path $RepoRoot).Path
 if (-not $Nupkg) {
     $searchDirs = @(
         (Join-Path $RepoRoot "artifacts\package"),
-        (Join-Path $RepoRoot "src\Symdex.Cli\bin\Release")
+        (Join-Path $RepoRoot "src\SymonDex.Cli\bin\Release")
     )
     $found = foreach ($dir in $searchDirs) {
         if (Test-Path $dir) {
-            Get-ChildItem -Path $dir -Filter "symdex.*.nupkg" |
+            Get-ChildItem -Path $dir -Filter "symondex.*.nupkg" |
                 Where-Object { $_.Name -notlike "*.symbols.nupkg" }
         }
     }
     $pick = $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $pick) {
-        Fail "smoke: no symdex nupkg found; pass -Nupkg or pack into artifacts/package"
+        Fail "smoke: no symondex nupkg found; pass -Nupkg or pack into artifacts/package"
     }
     $Nupkg = $pick.FullName
 }
 $Nupkg = (Resolve-Path $Nupkg).Path
 
 $packageFile = [IO.Path]::GetFileNameWithoutExtension($Nupkg)
-if ($packageFile -notmatch '^symdex\.(.+)$') {
-    Fail "smoke: expected symdex.<version>.nupkg, got $packageFile"
+if ($packageFile -notmatch '^symondex\.(.+)$') {
+    Fail "smoke: expected symondex.<version>.nupkg, got $packageFile"
 }
 $version = $Matches[1]
 $sourceDir = Split-Path -Parent $Nupkg
@@ -63,9 +63,9 @@ $ridArch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchit
     "X86" { "x86" }
     default { Fail "smoke: unsupported architecture $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }
 }
-$nativeRel = "runtimes/win-$ridArch/native/symdex_treesitter.dll"
+$nativeRel = "runtimes/win-$ridArch/native/symondex_treesitter.dll"
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ("symdex-smoke-" + [guid]::NewGuid().ToString("n"))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("symondex-smoke-" + [guid]::NewGuid().ToString("n"))
 New-Item -ItemType Directory -Path $work | Out-Null
 
 try {
@@ -87,21 +87,21 @@ try {
     [IO.File]::WriteAllText($config, $configXml, $utf8)
 
     $toolDir = Join-Path $work "tool"
-    Write-Host "smoke: installing symdex $version from $Nupkg"
-    & dotnet tool install symdex --tool-path $toolDir --configfile $config --version $version
+    Write-Host "smoke: installing symondex $version from $Nupkg"
+    & dotnet tool install symondex --tool-path $toolDir --configfile $config --version $version
     if ($LASTEXITCODE -ne 0) {
         Fail "smoke: dotnet tool install failed ($LASTEXITCODE)"
     }
 
-    $exe = Join-Path $toolDir "symdex.exe"
+    $exe = Join-Path $toolDir "symondex.exe"
     if (-not (Test-Path -LiteralPath $exe)) {
-        $exe = Join-Path $toolDir "symdex"
+        $exe = Join-Path $toolDir "symondex"
     }
     if (-not (Test-Path -LiteralPath $exe)) {
-        Fail "smoke: symdex was not installed into $toolDir"
+        Fail "smoke: symondex was not installed into $toolDir"
     }
 
-    $native = Get-ChildItem -Path $toolDir -Recurse -File -Filter "symdex_treesitter.dll" |
+    $native = Get-ChildItem -Path $toolDir -Recurse -File -Filter "symondex_treesitter.dll" |
         Where-Object { ($_.FullName -replace '\\', '/') -like "*$nativeRel" } |
         Select-Object -First 1
     if (-not $native) {
@@ -121,7 +121,7 @@ try {
         Fail "smoke: dotnet restore failed ($LASTEXITCODE)"
     }
 
-    function Invoke-Symdex([string[]]$SymdexArgs) {
+    function Invoke-SymonDex([string[]]$SymonDexArgs) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $exe
         $psi.WorkingDirectory = $work
@@ -129,7 +129,7 @@ try {
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.CreateNoWindow = $true
-        $psi.Arguments = ($SymdexArgs | ForEach-Object { Quote-Arg $_ }) -join " "
+        $psi.Arguments = ($SymonDexArgs | ForEach-Object { Quote-Arg $_ }) -join " "
         $process = New-Object System.Diagnostics.Process
         $process.StartInfo = $psi
         [void]$process.Start()
@@ -143,18 +143,18 @@ try {
         }
     }
 
-    function Assert-SymdexRan($Step, $Result) {
+    function Assert-SymonDexRan($Step, $Result) {
         if ($Result.Code -ne 0) {
             Fail "smoke: $Step exited $($Result.Code)`nSTDOUT:`n$($Result.Out)`nSTDERR:`n$($Result.Err)"
         }
-        if ($Result.Err -match 'symdex:') {
-            Fail "smoke: $Step wrote a symdex warning (Roslyn or native fallback)`n$($Result.Err)`nSTDOUT:`n$($Result.Out)"
+        if ($Result.Err -match 'symondex:') {
+            Fail "smoke: $Step wrote a symondex warning (Roslyn or native fallback)`n$($Result.Err)`nSTDOUT:`n$($Result.Out)"
         }
     }
 
     Write-Host "smoke: refs IPaymentProcessor"
-    $refs = Invoke-Symdex @("refs", "IPaymentProcessor", "--json", "--repo", $sample)
-    Assert-SymdexRan "refs" $refs
+    $refs = Invoke-SymonDex @("refs", "IPaymentProcessor", "--json", "--repo", $sample)
+    Assert-SymonDexRan "refs" $refs
     $implementation = $false
     foreach ($line in ($refs.Out -split "`r?`n")) {
         if ($line -match '"kind"\s*:\s*"implementation"' -and $line -match 'SampleLib/PaymentProcessor\.cs') {
@@ -170,16 +170,16 @@ try {
     }
 
     Write-Host "smoke: outline math.ts"
-    $ts = Invoke-Symdex @("outline", (Join-Path $sample "ts\math.ts"), "--repo", $sample)
-    Assert-SymdexRan "outline math.ts" $ts
+    $ts = Invoke-SymonDex @("outline", (Join-Path $sample "ts\math.ts"), "--repo", $sample)
+    Assert-SymonDexRan "outline math.ts" $ts
     if ($ts.Out -notmatch '(?m)\badd\b') {
         Fail "smoke: outline of math.ts did not contain add`n$($ts.Out)`nSTDERR:`n$($ts.Err)"
     }
     Write-Host $ts.Out
 
     Write-Host "smoke: outline calc.py"
-    $py = Invoke-Symdex @("outline", (Join-Path $python "calc.py"), "--repo", $python)
-    Assert-SymdexRan "outline calc.py" $py
+    $py = Invoke-SymonDex @("outline", (Join-Path $python "calc.py"), "--repo", $python)
+    Assert-SymonDexRan "outline calc.py" $py
     if ($py.Out -notmatch 'Calculator') {
         Fail "smoke: outline of calc.py did not contain Calculator`n$($py.Out)`nSTDERR:`n$($py.Err)"
     }

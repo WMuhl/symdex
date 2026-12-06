@@ -1,6 +1,6 @@
-# Symdex benchmark
+# SymonDex benchmark
 
-On 22 questions across three pinned repos, symdex's JSON plus the source spans it pointed at was **47,660 bytes**. The grep-or-read baseline was **2,357,421 bytes**. Ratio **0.0202** (about 11,900 vs 589,000 tokens at bytes/4). Mean precision where symdex returned locations was **0.853** (21 questions); mean recall across all 22 was **0.955**. The baseline's mean precision on grep questions was **0.364**, and its recall was **1.00**.
+On 22 questions across three pinned repos, symondex's JSON plus the source spans it pointed at was **47,660 bytes**. The grep-or-read baseline was **2,357,421 bytes**. Ratio **0.0202** (about 11,900 vs 589,000 tokens at bytes/4). Mean precision where symondex returned locations was **0.853** (21 questions); mean recall across all 22 was **0.955**. The baseline's mean precision on grep questions was **0.364**, and its recall was **1.00**.
 
 The byte ratio is almost the same as the [2026-11-02](results/2026-11-02.json) run (0.0211). Recall is not: that run was 0.786, with four empty answers. This run has one empty answer. Two small-file outlines still cost more than reading the file. Tool calls went the other way, and further the wrong way (151 vs 89; was 126 vs 89), because the questions that used to return nothing now have spans to open.
 
@@ -8,13 +8,13 @@ Raw rows are in [`results/2026-11-03.json`](results/2026-11-03.json). The previo
 
 ## How to run
 
-From the repo root, after `dotnet build symdex.sln -c Release`:
+From the repo root, after `dotnet build symondex.sln -c Release`:
 
 ```powershell
 pwsh -NoProfile -File ./bench/run-bench.ps1 -Date 2026-11-03
 ```
 
-The script is PowerShell 7 (`#requires -Version 7`). It is not part of `symdex.sln`. Clones go to `symdex-bench/work` under the OS temp directory (override with `-WorkRoot`). That directory is deleted and recreated at the start of every run; the script refuses to delete a non-empty directory it did not create. Clones use `core.autocrlf=false`, so file bytes match the repository on every OS. The 2026-11-03 results predate that change and were measured with CRLF checkouts and CRLF stdout on Windows, which adds 1 to 3% to byte counts compared with a Linux or macOS run. On Linux and macOS the `machine.cpu` and `machine.ramGb` fields are not filled in yet. `-Only <id>` runs one target. The symdex binary defaults to `src/Symdex.Cli/bin/Release/net10.0/symdex` (`symdex.exe` on Windows).
+The script is PowerShell 7 (`#requires -Version 7`). It is not part of `symondex.sln`. Clones go to `symondex-bench/work` under the OS temp directory (override with `-WorkRoot`). That directory is deleted and recreated at the start of every run; the script refuses to delete a non-empty directory it did not create. Clones use `core.autocrlf=false`, so file bytes match the repository on every OS. The 2026-11-03 results predate that change and were measured with CRLF checkouts and CRLF stdout on Windows, which adds 1 to 3% to byte counts compared with a Linux or macOS run. On Linux and macOS the `machine.cpu` and `machine.ramGb` fields are not filled in yet. `-Only <id>` runs one target. The symondex binary defaults to `src/SymonDex.Cli/bin/Release/net10.0/symondex` (`symondex.exe` on Windows).
 
 Humanizer is measured twice. The comparable run passes `--solution src/Humanizer/Humanizer.csproj`, same as 2026-11-02. A supplementary run then deletes `.index/`, runs `dotnet restore src/Humanizer.slnx`, and repeats the same seven questions with no `--solution`. That block is labelled `humanizer-autosln` and is not in the 22-question overall.
 
@@ -24,7 +24,7 @@ Each target is a shallow `git clone --depth 1 --branch <tag>`. Humanizer is then
 
 Context bytes are UTF-8 of stdout. Stderr (`reindexed N files`, warnings) is not context. Approximate tokens are bytes/4.
 
-### Symdex path
+### SymonDex path
 
 The measured output is `--json --limit 50` (the CLI default limit; the hard cap is 200). Predictions are the unique `file:startLine` values for `find` and `outline`, and `file:line` for `refs` and `callers`.
 
@@ -35,7 +35,7 @@ An agent then reads those spans, with three caps:
 - each span is at most 12 lines from its start line (`spanCapLines`); the raw file bytes of those lines are counted, including newlines
 - overlapping or adjacent spans in one file are merged before the byte count
 
-Tool calls = 1 (the symdex invocation) + the number of merged spans. Questions with more than 20 distinct locations are scored on every location, but bytes and tool calls stop at the cap. On this run that cap binds for `outline-sessions` (31 locations), `callers-session-send` (43), and the supplementary `callers-tofullwords` (50 locations printed, 78 expected).
+Tool calls = 1 (the symondex invocation) + the number of merged spans. Questions with more than 20 distinct locations are scored on every location, but bytes and tool calls stop at the cap. On this run that cap binds for `outline-sessions` (31 locations), `callers-session-send` (43), and the supplementary `callers-tofullwords` (50 locations printed, 78 expected).
 
 ### Grep path
 
@@ -61,7 +61,7 @@ One expected line changed since 2026-11-02. `refs` of `ZodMiniISODuration` now i
 - **Warm** is the median of 5 further invocations of the same question, no file changes. Median is the lower middle of the sorted sample, index `floor((n-1)/2)`. (The 2026-11-03 run used PowerShell's round-half-to-even `[int]` cast, which picks the upper middle for an even sample count; per-question samples have n=5, so only the by-verb aggregates below are affected, by at most a millisecond.) Warm stderr did not contain `reindexed`. The time includes CLI startup and hashing every scanned file. An in-process MCP call was not measured.
 - **Incremental** runs after the scored questions. The watch query is snapshotted, one newline is appended to one file (existing line numbers stay put), and the same query is timed. `watchedLinesDropped` is true when that file had locations before the touch and none after.
 
-A `symdex:` line on the C# cold stderr means Roslyn declined and tree-sitter indexed those files, except `symdex: using '...'`, which reports an auto-discovered solution. The comparable Humanizer run had no `symdex:` line (`roslynFallback: false`). The supplementary run's only `symdex:` line is the `using` note, and `roslynFallback` is false there too.
+A `symondex:` line on the C# cold stderr means Roslyn declined and tree-sitter indexed those files, except `symondex: using '...'`, which reports an auto-discovered solution. The comparable Humanizer run had no `symondex:` line (`roslynFallback: false`). The supplementary run's only `symondex:` line is the `using` note, and `roslynFallback` is false there too.
 
 ## Machine and commits
 
@@ -73,7 +73,7 @@ A `symdex:` line on the C# cold stderr means Roslyn declined and tree-sitter ind
 | RAM | 61.58 GB |
 | `dotnet --version` | 10.0.204 (SDKs 8.0.427 and 10.0.204 also installed) |
 | Worktree HEAD at measurement | `f56caef7b88457e9118d29c0f2b98796f4d33021` |
-| Binary | `src/Symdex.Cli/bin/Release/net10.0/symdex.exe` (Windows) built from that commit |
+| Binary | `src/SymonDex.Cli/bin/Release/net10.0/symondex.exe` (Windows) built from that commit |
 
 `results/2026-11-03.json` records that commit. The results commit adds the JSON and this write-up; it does not change `src/`.
 
@@ -85,7 +85,7 @@ A `symdex:` line on the C# cold stderr means Roslyn declined and tree-sitter ind
 | zod | colinhacks/zod | v4.6.7 | `b500a2ee95134f81d74da7911d7378dd2853d042` | shallow |
 | requests | psf/requests | v2.32.5 | `b25c87d7cb8d6a18a37fa12442b5f883f9e41741` | shallow |
 
-Humanizer has no `.sln` or `.csproj` at the repo root. The comparable run passes `--solution src/Humanizer/Humanizer.csproj`. A depth-1 clone still makes MSBuildWorkspace fail: Nerdbank.GitVersioning cannot compute version height, Roslyn aborts, and symdex falls back to tree-sitter. Re-checked on this machine after the fixes, against a fresh depth-1 clone of the same tag: stderr starts with `symdex: workspace load reported 1 failure(s)` and the Nerdbank shallow-clone message, then `reindexed 534 files`, and `find ByteSize --kind struct` returns `fqName` `ByteSize` (tree-sitter, not `Humanizer.ByteSize`). The scored run unshallows first. `dotnet restore src/Humanizer/Humanizer.csproj` exited 0. The project multi-targets `net10.0;net8.0;net48;netstandard2.0`. The library-only compilation does not include `Humanizer.Tests`.
+Humanizer has no `.sln` or `.csproj` at the repo root. The comparable run passes `--solution src/Humanizer/Humanizer.csproj`. A depth-1 clone still makes MSBuildWorkspace fail: Nerdbank.GitVersioning cannot compute version height, Roslyn aborts, and symondex falls back to tree-sitter. Re-checked on this machine after the fixes, against a fresh depth-1 clone of the same tag: stderr starts with `symondex: workspace load reported 1 failure(s)` and the Nerdbank shallow-clone message, then `reindexed 534 files`, and `find ByteSize --kind struct` returns `fqName` `ByteSize` (tree-sitter, not `Humanizer.ByteSize`). The scored run unshallows first. `dotnet restore src/Humanizer/Humanizer.csproj` exited 0. The project multi-targets `net10.0;net8.0;net48;netstandard2.0`. The library-only compilation does not include `Humanizer.Tests`.
 
 Prep, not included in cold time: Humanizer clone 1189 ms, unshallow 2220 ms, restore 867 ms. Zod clone is in the JSON (`cloneMs`). Requests likewise.
 
@@ -119,14 +119,14 @@ Same 22 questions, same pins, same rules. The comparable Humanizer command is st
 
 | | 2026-11-02 | 2026-11-03 |
 |---|---:|---:|
-| symdex bytes | 49,769 | 47,660 |
+| symondex bytes | 49,769 | 47,660 |
 | baseline bytes | 2,357,421 | 2,357,421 |
 | context ratio | 0.0211 | 0.0202 |
 | precision, defined only | 0.827 (18 questions) | 0.853 (21 questions) |
 | precision, empty answers as 0 | 0.677 | 0.815 |
 | recall | 0.786 | 0.955 |
 | empty answers | 4 | 1 |
-| tool calls (symdex / baseline) | 126 / 89 | 151 / 89 |
+| tool calls (symondex / baseline) | 126 / 89 | 151 / 89 |
 | Humanizer cold | 28.3 s, 33.8 MB | 8.8 s, 3.3 MB |
 | zod cold | 6.1 s, 1.16 MB | 9.5 s, 12.0 MB |
 | requests cold | 1.44 s, 0.95 MB | 0.88 s, 1.45 MB |
@@ -135,13 +135,13 @@ Same 22 questions, same pins, same rules. The comparable Humanizer command is st
 | zod incremental | 227 ms, no refs stored | 272 ms, watched lines kept |
 | requests incremental | 211 ms, lines kept | 223 ms, lines kept |
 
-Baseline precision moved from 0.354 to 0.364 because `iso.ts:56` was added to the expected set. That line was already a grep hit, so it became a true positive for grep as well as for symdex. Symdex's byte total did not move because of that edit: the span was already being read.
+Baseline precision moved from 0.354 to 0.364 because `iso.ts:56` was added to the expected set. That line was already a grep hit, so it became a true positive for grep as well as for symondex. SymonDex's byte total did not move because of that edit: the span was already being read.
 
 Zod's index grew and its cold start slowed because calls and identifier references are stored now. Humanizer's index shrank and its cold start sped up because a multi-targeted project is indexed once, at the highest TFM, and duplicate rows are not written.
 
 ### Per question
 
-`warm` is the median of 5. `dup` is raw JSON rows / unique lines. `calls` is symdex/baseline. A blank baseline precision is an outline (full-file read).
+`warm` is the median of 5. `dup` is raw JSON rows / unique lines. `calls` is symondex/baseline. A blank baseline precision is an outline (full-file read).
 
 #### Humanizer (C#, Roslyn, library project)
 
@@ -159,7 +159,7 @@ Zod's index grew and its cold start slowed because calls and identifier referenc
 
 #### Humanizer, no `--solution` (supplementary)
 
-Cold stderr: `symdex: using 'src/Humanizer.slnx' (no solution at the repo root; pass --solution to override).` then `reindexed 534 files`. Restore of `src/Humanizer.slnx` exited 0 in 1,033 ms. Roslyn was used (`roslynFallback: false`).
+Cold stderr: `symondex: using 'src/Humanizer.slnx' (no solution at the repo root; pass --solution to override).` then `reindexed 534 files`. Restore of `src/Humanizer.slnx` exited 0 in 1,033 ms. Roslyn was used (`roslynFallback: false`).
 
 | question | warm | raw/uniq | sym P | sym R | ratio | sym B | calls | note |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -191,7 +191,7 @@ The 50 `ToFullWords` rows that fit are all expected call sites (precision 1). Re
 
 #### Requests (Python, tree-sitter)
 
-Unchanged in score and in byte cost from 2026-11-02. Same eight questions, same precision and recall, same 25,137 symdex bytes.
+Unchanged in score and in byte cost from 2026-11-02. Same eight questions, same precision and recall, same 25,137 symondex bytes.
 
 | question | verb | warm | raw/uniq | sym P | sym R | base P | ratio | sym B | base B | calls |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -206,7 +206,7 @@ Unchanged in score and in byte cost from 2026-11-02. Same eight questions, same 
 
 `partial-requote` also returns `test_requote_uri_with_unquoted_percents`. `callers-dispatch-hook` counts the import at `sessions.py:30`. `callers-session-send` returns every `.send` the tree-sitter query sees (`adapter.send`, `connection.send`, `sock.send`): 23 false positives, recall 1 of the 20 `Session.send` sites. Span reads stop at 20 of 43 locations.
 
-### Where symdex lost
+### Where symondex lost
 
 - **Bytes.** `outline-truncator` 1,566 vs 1,094 (ratio 1.43, 5 calls vs 1). `outline-mini-iso` 4,409 vs 2,305 (ratio 1.91, 9 vs 1). Same files as last time: `Truncator.cs` is 32 lines, `mini/iso.ts` is 66.
 - **Tool calls.** 151 vs 89. The increase from 126 is the zod `refs` and `callers` questions, which used to be a single header and now open spans. `outline-sessions` is still cheaper in bytes (ratio 0.40) at 20 calls against one read.
@@ -245,11 +245,11 @@ Re-checked against this run. Nothing in `src/` was changed for the measurement.
 
 **`find` LIKE metacharacters.** `find _isoDuration` returns one symbol, precision 1, recall 1. On 2026-11-02 the underscore matched the `d` in `$ZodISODuration` and precision was 0.09.
 
-**No project at the repo root.** With the clone unshallowed and `src/Humanizer.slnx` restored, a command with no `--solution` prints `symdex: using 'src/Humanizer.slnx' (no solution at the repo root; pass --solution to override).` and indexes with Roslyn. `callers ToFullWords` then returns test call sites (50, truncated, precision 1). The 2026-11-02 message was `symdex: no .sln/.csproj found at repo root.`
+**No project at the repo root.** With the clone unshallowed and `src/Humanizer.slnx` restored, a command with no `--solution` prints `symondex: using 'src/Humanizer.slnx' (no solution at the repo root; pass --solution to override).` and indexes with Roslyn. `callers ToFullWords` then returns test call sites (50, truncated, precision 1). The 2026-11-02 message was `symondex: no .sln/.csproj found at repo root.`
 
 ### Still present
 
-**Shallow clone plus Nerdbank.GitVersioning.** A depth-1 clone of Humanizer `v3.0.10`, `dotnet restore src/Humanizer/Humanizer.csproj`, then `symdex --repo <clone> --solution src/Humanizer/Humanizer.csproj --json --limit 3 find ByteSize --kind struct` still fails the workspace load. Stderr contains `symdex: workspace load reported 1 failure(s)` and `Shallow clone lacks the objects required to calculate version height`, then `reindexed 534 files`. The hit's `fqName` is `ByteSize`. The scored run avoids this by unshallowing before the first query. This probe is not a row in `results/2026-11-03.json`.
+**Shallow clone plus Nerdbank.GitVersioning.** A depth-1 clone of Humanizer `v3.0.10`, `dotnet restore src/Humanizer/Humanizer.csproj`, then `symondex --repo <clone> --solution src/Humanizer/Humanizer.csproj --json --limit 3 find ByteSize --kind struct` still fails the workspace load. Stderr contains `symondex: workspace load reported 1 failure(s)` and `Shallow clone lacks the objects required to calculate version height`, then `reindexed 534 files`. The hit's `fqName` is `ByteSize`. The scored run avoids this by unshallowing before the first query. This probe is not a row in `results/2026-11-03.json`.
 
 **Library `--solution` omits tests.** The comparable Humanizer command still points at `Humanizer.csproj` only, so `callers ToFullWords` is empty. That is the same command as 2026-11-02, kept so the two runs compare. The supplementary solution run is the one that includes the tests, and it is limited by `--limit 50` before the expected set ends.
 
@@ -259,10 +259,10 @@ Re-checked against this run. Nothing in `src/` was changed for the measurement.
 
 ## Limitations
 
-This is a rule-based stand-in for an agent, not a model run. The read rule (first 5 distinct grep files, whole file; first 20 symdex spans, 12 lines each) is fixed in `tasks.json` and will not match every agent's judgment. A person who stopped at the right file sooner would shrink the baseline. A person who opened every symdex hit past the cap of 20 would grow the symdex side. `callers-session-send` and `outline-sessions` are the questions where that cap binds on the 22-question set. The supplementary `ToFullWords` page binds on `--limit 50` before the span cap does.
+This is a rule-based stand-in for an agent, not a model run. The read rule (first 5 distinct grep files, whole file; first 20 symondex spans, 12 lines each) is fixed in `tasks.json` and will not match every agent's judgment. A person who stopped at the right file sooner would shrink the baseline. A person who opened every symondex hit past the cap of 20 would grow the symondex side. `callers-session-send` and `outline-sessions` are the questions where that cap binds on the 22-question set. The supplementary `ToFullWords` page binds on `--limit 50` before the span cap does.
 
 Tokens are bytes/4, labelled as an approximation. One machine, one OS, Release CLI process per query. MCP would avoid process startup; that latency was not measured. Warm times of ~155–200 ms are mostly startup plus hashing.
 
 Ground truth was written by hand against the pinned commits. The one correction this round is `iso.ts:56`, described above. Baseline recall of 1.00 on outlines means the file contains the expected lines.
 
-Not measured: plain-text CLI output (JSON only), other candidate repos, in-process MCP, and any run where the model chooses the tool arguments itself. Symdex was given `--kind` on the locate-a-type questions; grep was given the bare name.
+Not measured: plain-text CLI output (JSON only), other candidate repos, in-process MCP, and any run where the model chooses the tool arguments itself. SymonDex was given `--kind` on the locate-a-type questions; grep was given the bare name.
