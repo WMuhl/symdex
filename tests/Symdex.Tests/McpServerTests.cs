@@ -156,7 +156,7 @@ public sealed class McpServerTests(McpSessionFixture fixture) : IClassFixture<Mc
         Assert.False(result.TryGetProperty("ambiguous", out _));
         Assert.Empty(result.GetProperty("results").EnumerateArray());
         Assert.Contains("No symbol matched", result.GetProperty("message").GetString());
-        Assert.Contains("symdex find ThisSymbolDoesNotExist", result.GetProperty("message").GetString());
+        Assert.Contains("symdex_find tool with query 'ThisSymbolDoesNotExist'", result.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class McpServerTests(McpSessionFixture fixture) : IClassFixture<Mc
         });
         Assert.False(boundary.TryGetProperty("ambiguous", out _));
         Assert.Empty(boundary.GetProperty("results").EnumerateArray());
-        Assert.Contains("symdex find Charge", boundary.GetProperty("message").GetString());
+        Assert.Contains("symdex_find tool with query 'Charge'", boundary.GetProperty("message").GetString());
     }
 
     [Fact]

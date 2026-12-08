@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A local build, `dotnet pack` without `-p:Version`, `symdex --version`, and the MCP `serverInfo.version` reported `0.1.0` instead of the released version. The version number now lives only in `VersionPrefix` in `Directory.Build.props` (1.1.0). The release workflow fails when the tag is not `v<VersionPrefix>` or `v<VersionPrefix>-<suffix>` and passes only the suffix, and a test keeps `VersionPrefix` equal to the newest release heading in this file.
+- The MCP "no symbol matched" message names the `symdex_find` tool instead of the CLI command `symdex find`.
 - `symdex mcp` no longer hangs on the first tool call in a git repository on Windows. The child `git` and `dotnet` processes inherited the server's stdin, which is the MCP client's pipe, and `git` blocked on it. Both now get their own stdin, closed at start.
 - `.gitignore` is respected in a linked git worktree. There `.git` is a file, not a directory, so the scanner did not run `git ls-files` and indexed ignored and untracked output.
 
