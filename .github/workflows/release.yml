@@ -15,8 +15,42 @@ jobs:
     permissions:
       contents: read
 
+  # Directory.Build.props holds the version number. The tag must name that same version
+  # (optionally with a -suffix, published as a prerelease); only the suffix is passed on.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      suffix: ${{ steps.check.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against VersionPrefix
+        id: check
+        shell: bash
+        run: |
+          set -eu
+          prefix=$(sed -n 's|.*<VersionPrefix>\(.*\)</VersionPrefix>.*|\1|p' Directory.Build.props)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ -z "$prefix" ]; then
+            echo "::error::no <VersionPrefix> in Directory.Build.props" >&2
+            exit 1
+          fi
+          case "$tag" in
+            "$prefix") suffix="" ;;
+            "$prefix"-?*) suffix="${tag#"$prefix"-}" ;;
+            *)
+              echo "::error::tag '$GITHUB_REF_NAME' does not match VersionPrefix $prefix in Directory.Build.props (expected v$prefix or v$prefix-<suffix>)" >&2
+              exit 1
+              ;;
+          esac
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          echo "version $prefix${suffix:+-$suffix}"
+
   native-and-zip:
-    needs: test
+    needs: [test, version]
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -78,7 +112,7 @@ jobs:
           -r ${{ matrix.rid }}
           --self-contained false
           -p:PublishSingleFile=false
-          -p:Version="${GITHUB_REF_NAME#v}"
+          -p:VersionSuffix="${{ needs.version.outputs.suffix }}"
           -o publish/${{ matrix.rid }}
 
       - name: Stage zip contents
@@ -112,7 +146,7 @@ jobs:
           if-no-files-found: error
 
   pack:
-    needs: native-and-zip
+    needs: [native-and-zip, version]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -153,13 +187,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          version="${GITHUB_REF_NAME#v}"
-          if [ -z "$version" ] || [ "$version" = "$GITHUB_REF_NAME" ]; then
-            echo "tag '$GITHUB_REF_NAME' must look like v1.2.3" >&2
-            exit 1
-          fi
           dotnet pack src/Symdex.Cli/Symdex.Cli.csproj -c Release \
-            -p:Version="$version" \
+            -p:VersionSuffix="${{ needs.version.outputs.suffix }}" \
             -p:TreeSitterPrebuiltNativeDir="$PWD/artifacts/rid-natives" \
             -o artifacts/package
 

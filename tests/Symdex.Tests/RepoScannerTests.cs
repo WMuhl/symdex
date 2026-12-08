@@ -11,7 +11,7 @@ public sealed class RepoScannerTests
         var root = Directory.CreateTempSubdirectory("symdex-git-scan-").FullName;
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             File.WriteAllText(Path.Combine(root, ".gitignore"), "secret/\n*.ignored.cs\n");
             File.WriteAllText(Path.Combine(root, "kept.cs"), "class Kept {}\n");
             File.WriteAllText(Path.Combine(root, "noise.ignored.cs"), "class Noise {}\n");
@@ -42,7 +42,7 @@ public sealed class RepoScannerTests
         var root = Directory.CreateTempSubdirectory("symdex-git-builddirs-").FullName;
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             File.WriteAllText(Path.Combine(root, ".gitignore"), "obj/\n");
             foreach (var dir in new[] { "src/Build", "build", "dist", "out", "tools/bin" })
             {
@@ -166,7 +166,7 @@ public sealed class RepoScannerTests
         {
             if (gitRepo)
             {
-                RunGit(root, "init -q");
+                TestUtil.RunGit(root, "init -q");
             }
 
             Directory.CreateDirectory(Path.Combine(root, "lib"));
@@ -251,7 +251,7 @@ public sealed class RepoScannerTests
         var marker = Path.Combine(root, "fsmonitor-ran");
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             var hook = Path.Combine(root, "hook.sh");
             File.WriteAllText(hook, $"#!/bin/sh\ntouch '{marker}'\n");
             if (!OperatingSystem.IsWindows())
@@ -259,7 +259,7 @@ public sealed class RepoScannerTests
                 File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
-            RunGit(root, $"config core.fsmonitor '{hook}'");
+            TestUtil.RunGit(root, $"config core.fsmonitor '{hook}'");
             Write(root, "kept.ts", "export const kept = 1;\n");
 
             var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToList();
@@ -273,26 +273,77 @@ public sealed class RepoScannerTests
         }
     }
 
-    private static void Write(string dir, string name, string contents) =>
-        File.WriteAllText(Path.Combine(dir, name), contents);
-
-    private static void RunGit(string root, string args)
+    [Fact]
+    public void Scan_respects_gitignore_in_a_linked_worktree()
     {
-        var psi = new ProcessStartInfo("git", args)
+        var parent = Directory.CreateTempSubdirectory("symdex-git-worktree-").FullName;
+        try
         {
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        using var process = Process.Start(psi)!;
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
+            var main = Path.Combine(parent, "main");
+            Directory.CreateDirectory(main);
+            TestUtil.RunGit(main, "init -q");
+            Write(main, ".gitignore", "generated/\n");
+            Write(main, "kept.ts", "export const kept = 1;\n");
+            TestUtil.RunGit(main, "add -A");
+            TestUtil.RunGit(main, "commit -q -m init");
+
+            var worktree = Path.Combine(parent, "wt");
+            TestUtil.RunGit(main, $"worktree add -q \"{worktree}\"");
+            Assert.True(File.Exists(Path.Combine(worktree, ".git")), "a linked worktree has a .git file");
+            Directory.CreateDirectory(Path.Combine(worktree, "generated"));
+            Write(worktree, Path.Combine("generated", "secret.ts"), "export const secret = 1;\n");
+            // `bin` is skipped by name outside git; inside git only .gitignore decides.
+            Directory.CreateDirectory(Path.Combine(worktree, "bin"));
+            Write(worktree, Path.Combine("bin", "tool.ts"), "export const tool = 1;\n");
+
+            var scanned = RepoScanner.Scan(worktree).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("kept.ts", scanned);
+            Assert.Contains("bin/tool.ts", scanned);
+            Assert.DoesNotContain("generated/secret.ts", scanned);
+        }
+        finally
         {
-            throw new InvalidOperationException($"git {args} failed:\n{stdout}\n{stderr}");
+            TestUtil.DeleteDirectory(parent);
         }
     }
+
+    [Fact]
+    public void Scan_respects_gitignore_in_a_submodule()
+    {
+        var parent = Directory.CreateTempSubdirectory("symdex-git-submodule-").FullName;
+        try
+        {
+            var library = Path.Combine(parent, "library");
+            Directory.CreateDirectory(library);
+            TestUtil.RunGit(library, "init -q");
+            Write(library, ".gitignore", "generated/\n");
+            Write(library, "lib.ts", "export const lib = 1;\n");
+            TestUtil.RunGit(library, "add -A");
+            TestUtil.RunGit(library, "commit -q -m init");
+
+            var host = Path.Combine(parent, "host");
+            Directory.CreateDirectory(host);
+            TestUtil.RunGit(host, "init -q");
+            // Local-path submodules need the file transport, which git disables by default.
+            TestUtil.RunGit(host, $"-c protocol.file.allow=always submodule add -q \"{library}\" library");
+
+            var submodule = Path.Combine(host, "library");
+            Assert.True(File.Exists(Path.Combine(submodule, ".git")), "a submodule has a .git file");
+            Directory.CreateDirectory(Path.Combine(submodule, "generated"));
+            Write(submodule, Path.Combine("generated", "secret.ts"), "export const secret = 1;\n");
+
+            var scanned = RepoScanner.Scan(submodule).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("lib.ts", scanned);
+            Assert.DoesNotContain("generated/secret.ts", scanned);
+        }
+        finally
+        {
+            TestUtil.DeleteDirectory(parent);
+        }
+    }
+
+    private static void Write(string dir, string name, string contents) =>
+        File.WriteAllText(Path.Combine(dir, name), contents);
 }
