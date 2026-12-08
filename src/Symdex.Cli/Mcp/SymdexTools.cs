@@ -22,10 +22,10 @@ internal sealed class SymdexTools(IndexSession session)
     }
 
     [McpServerTool(Name = "symdex_find", Title = "Find symbols", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Find symbols by name, fully-qualified name, or doc comment (substring and full-text). Use this instead of grep when you need declarations. Each result is a location and signature, not a body — open only the reported file and line span. kind filters to one of: class, interface, struct, enum, method, property, field, function, export, type.")]
+    [Description("Find symbols by name, fully-qualified name, or doc comment (substring and full-text). Use this instead of grep when you need declarations. Each result is a location and signature, not a body — open only the reported file and line span. kind filters to one of: class, interface, struct, enum, delegate, method, property, field, function, export, type.")]
     public Task<FindToolResult> Find(
         [Description("Symbol name, fully-qualified name, or doc text to search for.")] string query,
-        [Description("Optional kind filter: class, interface, struct, enum, method, property, field, function, export, or type.")] string? kind = null,
+        [Description("Optional kind filter: class, interface, struct, enum, delegate, method, property, field, function, export, or type.")] string? kind = null,
         [Description("Maximum symbols to return. Defaults to 50. Values above 200 are clamped to 200. When more matches exist, truncated is true and more is how many were left out.")] int? limit = null,
         CancellationToken cancellationToken = default)
     {

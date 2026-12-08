@@ -9,6 +9,12 @@
 
 (enum_declaration name: (identifier) @name) @def
 
+; record and record class are classes, record struct a struct: TreeSitterFeeder reclassifies
+; a record_declaration with a `struct` keyword, matching what Roslyn reports.
+(record_declaration name: (identifier) @name) @def
+
+(delegate_declaration name: (identifier) @name) @def
+
 (method_declaration name: (identifier) @name) @def
 
 (constructor_declaration name: (identifier) @name) @def

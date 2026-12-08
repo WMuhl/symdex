@@ -51,6 +51,7 @@ public static class SymbolKinds
     public const string Function = "function";
     public const string Export = "export";
     public const string Type = "type";
+    public const string Delegate = "delegate";
 }
 
 public static class SymbolIdentity
