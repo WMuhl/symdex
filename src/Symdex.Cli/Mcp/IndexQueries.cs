@@ -1,14 +1,15 @@
+using System.Text.Json.Serialization;
 using Symdex.Cli.Commands;
 using Symdex.Core;
 
 namespace Symdex.Cli.Mcp;
 
-internal sealed record OutlineSymbol(string Kind, string Name, string? Signature, int StartLine, int EndLine);
+internal sealed record OutlineSymbol(string Kind, string Name, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Signature, int StartLine, int EndLine);
 
 internal sealed record FindSymbol(
     string Kind,
     string FqName,
-    string? Signature,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Signature,
     string FilePath,
     int StartLine,
     int EndLine);
@@ -20,6 +21,7 @@ internal sealed class OutlineToolResult
     public required IReadOnlyList<OutlineSymbol> Results { get; init; }
     public required bool Truncated { get; init; }
     public required int More { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; init; }
 }
 
@@ -35,10 +37,15 @@ internal sealed class RefToolResult
     public required IReadOnlyList<RefSite> Results { get; init; }
     public required bool Truncated { get; init; }
     public required int More { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Symbol { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Ambiguous { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Query { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Candidates { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; init; }
 }
 
