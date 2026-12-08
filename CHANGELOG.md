@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `symdex mcp` no longer hangs on the first tool call in a git repository on Windows. The child `git` and `dotnet` processes inherited the server's stdin, which is the MCP client's pipe, and `git` blocked on it. Both now get their own stdin, closed at start.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

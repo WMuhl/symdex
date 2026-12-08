@@ -148,6 +148,9 @@ public static class RepoScanner
             var psi = new ProcessStartInfo("git", "-c core.fsmonitor=false ls-files --cached --others --exclude-standard -z")
             {
                 WorkingDirectory = repoRoot,
+                // Under `symdex mcp` our stdin is the client's pipe. A child that inherits it
+                // can block on it at startup (git on Windows does), and the tool call never returns.
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -159,6 +162,8 @@ public static class RepoScanner
             {
                 return null;
             }
+
+            process.StandardInput.Close();
 
             // Drain stderr concurrently so a chatty git cannot fill the pipe while we block on stdout.
             var stderr = process.StandardError.ReadToEndAsync();

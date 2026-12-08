@@ -11,7 +11,7 @@ public sealed class RepoScannerTests
         var root = Directory.CreateTempSubdirectory("symdex-git-scan-").FullName;
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             File.WriteAllText(Path.Combine(root, ".gitignore"), "secret/\n*.ignored.cs\n");
             File.WriteAllText(Path.Combine(root, "kept.cs"), "class Kept {}\n");
             File.WriteAllText(Path.Combine(root, "noise.ignored.cs"), "class Noise {}\n");
@@ -42,7 +42,7 @@ public sealed class RepoScannerTests
         var root = Directory.CreateTempSubdirectory("symdex-git-builddirs-").FullName;
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             File.WriteAllText(Path.Combine(root, ".gitignore"), "obj/\n");
             foreach (var dir in new[] { "src/Build", "build", "dist", "out", "tools/bin" })
             {
@@ -166,7 +166,7 @@ public sealed class RepoScannerTests
         {
             if (gitRepo)
             {
-                RunGit(root, "init -q");
+                TestUtil.RunGit(root, "init -q");
             }
 
             Directory.CreateDirectory(Path.Combine(root, "lib"));
@@ -251,7 +251,7 @@ public sealed class RepoScannerTests
         var marker = Path.Combine(root, "fsmonitor-ran");
         try
         {
-            RunGit(root, "init -q");
+            TestUtil.RunGit(root, "init -q");
             var hook = Path.Combine(root, "hook.sh");
             File.WriteAllText(hook, $"#!/bin/sh\ntouch '{marker}'\n");
             if (!OperatingSystem.IsWindows())
@@ -259,7 +259,7 @@ public sealed class RepoScannerTests
                 File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
-            RunGit(root, $"config core.fsmonitor '{hook}'");
+            TestUtil.RunGit(root, $"config core.fsmonitor '{hook}'");
             Write(root, "kept.ts", "export const kept = 1;\n");
 
             var scanned = RepoScanner.Scan(root).Select(f => f.RepoRelativePath).ToList();
@@ -275,24 +275,4 @@ public sealed class RepoScannerTests
 
     private static void Write(string dir, string name, string contents) =>
         File.WriteAllText(Path.Combine(dir, name), contents);
-
-    private static void RunGit(string root, string args)
-    {
-        var psi = new ProcessStartInfo("git", args)
-        {
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        using var process = Process.Start(psi)!;
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"git {args} failed:\n{stdout}\n{stderr}");
-        }
-    }
 }

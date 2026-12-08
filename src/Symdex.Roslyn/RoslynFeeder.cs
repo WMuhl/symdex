@@ -179,6 +179,8 @@ public sealed class RoslynFeeder : ISymbolFeeder, IDisposable
         {
             var psi = new ProcessStartInfo("dotnet", arguments)
             {
+                // Never hand the child our stdin: under `symdex mcp` it is the client's pipe.
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -194,6 +196,8 @@ public sealed class RoslynFeeder : ISymbolFeeder, IDisposable
             {
                 return null;
             }
+
+            process.StandardInput.Close();
 
             // Drain stderr concurrently; an unread redirected pipe can block the child once full.
             var stderr = process.StandardError.ReadToEndAsync();
