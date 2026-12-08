@@ -1,12 +1,12 @@
 ---
-name: symdex
+name: symondex
 description: >
   Before grepping, reading files to explore structure, or searching for symbols in this
-  codebase, use `symdex`. It returns symbol locations, signatures, and reference sites far
+  codebase, use `symondex`. It returns symbol locations, signatures, and reference sites far
   cheaper than reading files. Read only the line spans it reports.
 ---
 
-# symdex
+# symondex
 
 A local codebase index for C#, TypeScript/JavaScript, and Python. Query it instead of grepping or
 opening whole files to find out where something is defined or used - it returns symbol locations,
@@ -15,34 +15,34 @@ signatures, and reference sites, not code bodies. Read only the line spans it re
 Paths are relative to the repo root. Add `--json` for one JSON object per line, and `--limit <n>`
 (max 200) to widen a truncated result.
 
-## `symdex outline <file>`
+## `symondex outline <file>`
 
 All symbols declared in a file, in order, with their signature and line span - no bodies.
 
 ```
-$ symdex outline csharp/SampleLib/PaymentProcessor.cs
+$ symondex outline csharp/SampleLib/PaymentProcessor.cs
 class PaymentProcessor class PaymentProcessor :4-11
 method Charge public decimal Charge(decimal amount) :7-10
 ```
 
-## `symdex find <name> [--kind <kind>]`
+## `symondex find <name> [--kind <kind>]`
 
 Substring + full-text search over symbol names, fully-qualified names, and doc comments. Each line
 is `kind fqname signature path:start-end`.
 
 ```
-$ symdex find Charge --kind method
+$ symondex find Charge --kind method
 method System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal) decimal Charge(decimal amount) csharp/SampleLib/IPaymentProcessor.cs:7-7
 method System.Decimal SampleLib.PaymentProcessor.Charge(System.Decimal) public decimal Charge(decimal amount) csharp/SampleLib/PaymentProcessor.cs:7-10
 ```
 
-## `symdex refs <fqname-or-name>`
+## `symondex refs <fqname-or-name>`
 
 Every reference site for a symbol (declarations, usages, implementations), grouped under the
 resolved symbol.
 
 ```
-$ symdex refs IPaymentProcessor
+$ symondex refs IPaymentProcessor
 SampleLib.IPaymentProcessor
 reference csharp/SampleLib/CheckoutService.cs:6
 reference csharp/SampleLib/CheckoutService.cs:9
@@ -50,12 +50,12 @@ implementation csharp/SampleLib/PaymentProcessor.cs:4
 reference csharp/SampleLib/PaymentProcessor.cs:4
 ```
 
-## `symdex callers <fqname-or-name>`
+## `symondex callers <fqname-or-name>`
 
 Call sites for a method or function - "who calls this."
 
 ```
-$ symdex callers 'System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)'
+$ symondex callers 'System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)'
 System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)
 call csharp/SampleLib/CheckoutService.cs:17
 ```
@@ -69,21 +69,21 @@ or a dotted suffix (`Decimal`). The match stops at a dot, so `Processor.Charge` 
 `PaymentProcessor.Charge`.
 
 ```
-$ symdex callers IPaymentProcessor.Charge
+$ symondex callers IPaymentProcessor.Charge
 System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)
 call csharp/SampleLib/CheckoutService.cs:17
 
-$ symdex callers 'PaymentProcessor.Charge(decimal)'
+$ symondex callers 'PaymentProcessor.Charge(decimal)'
 System.Decimal SampleLib.PaymentProcessor.Charge(System.Decimal)
 call csharp/SampleLib/CheckoutService.cs:17
 
-$ symdex callers Charge
+$ symondex callers Charge
 ambiguous symbol 'Charge', candidates:
   System.Decimal SampleLib.IPaymentProcessor.Charge(System.Decimal)
   System.Decimal SampleLib.PaymentProcessor.Charge(System.Decimal)
 ```
 
-A query that matches nothing prints a stderr hint (`symdex find` plus the last segment of the
+A query that matches nothing prints a stderr hint (`symondex find` plus the last segment of the
 query) and exits 0.
 
 ## Precision differs by language
@@ -97,7 +97,7 @@ and JavaScript also record `new`, optional calls, type names, and JSX element na
 same name share one result. Check the reported lines before relying on them.
 
 ```
-$ symdex callers helper
+$ symondex callers helper
 helper
 reference ts/math.ts:1
 call ts/math.ts:5
@@ -106,7 +106,7 @@ call ts/math.ts:5
 In the Python fixture the same command is the import and both call sites:
 
 ```
-$ symdex callers helper
+$ symondex callers helper
 helper
 reference app.py:1
 call app.py:5

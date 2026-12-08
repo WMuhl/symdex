@@ -15,8 +15,42 @@ jobs:
     permissions:
       contents: read
 
+  # Directory.Build.props holds the version number. The tag must name that same version
+  # (optionally with a -suffix, published as a prerelease); only the suffix is passed on.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      suffix: ${{ steps.check.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against VersionPrefix
+        id: check
+        shell: bash
+        run: |
+          set -eu
+          prefix=$(sed -n 's|.*<VersionPrefix>\(.*\)</VersionPrefix>.*|\1|p' Directory.Build.props)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ -z "$prefix" ]; then
+            echo "::error::no <VersionPrefix> in Directory.Build.props" >&2
+            exit 1
+          fi
+          case "$tag" in
+            "$prefix") suffix="" ;;
+            "$prefix"-?*) suffix="${tag#"$prefix"-}" ;;
+            *)
+              echo "::error::tag '$GITHUB_REF_NAME' does not match VersionPrefix $prefix in Directory.Build.props (expected v$prefix or v$prefix-<suffix>)" >&2
+              exit 1
+              ;;
+          esac
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          echo "version $prefix${suffix:+-$suffix}"
+
   native-and-zip:
-    needs: test
+    needs: [test, version]
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -42,7 +76,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Build native library
-        run: dotnet build src/Symdex.TreeSitter/Symdex.TreeSitter.csproj -c Release
+        run: dotnet build src/SymonDex.TreeSitter/SymonDex.TreeSitter.csproj -c Release
 
       - name: Stage native library
         shell: bash
@@ -51,8 +85,8 @@ jobs:
           stage="native-stage/${{ matrix.rid }}"
           mkdir -p "$stage"
           copied=0
-          for name in symdex_treesitter.dll libsymdex_treesitter.so libsymdex_treesitter.dylib; do
-            src="src/Symdex.TreeSitter/native-build/$name"
+          for name in symondex_treesitter.dll libsymondex_treesitter.so libsymondex_treesitter.dylib; do
+            src="src/SymonDex.TreeSitter/native-build/$name"
             if [ -f "$src" ]; then
               cp "$src" "$stage/"
               copied=$((copied + 1))
@@ -73,12 +107,12 @@ jobs:
       - name: Publish framework-dependent (${{ matrix.rid }})
         shell: bash
         run: >
-          dotnet publish src/Symdex.Cli/Symdex.Cli.csproj
+          dotnet publish src/SymonDex.Cli/SymonDex.Cli.csproj
           -c Release
           -r ${{ matrix.rid }}
           --self-contained false
           -p:PublishSingleFile=false
-          -p:Version="${GITHUB_REF_NAME#v}"
+          -p:VersionSuffix="${{ needs.version.outputs.suffix }}"
           -o publish/${{ matrix.rid }}
 
       - name: Stage zip contents
@@ -96,23 +130,23 @@ jobs:
         run: |
           set -eu
           cd "stage/${{ matrix.rid }}"
-          zip -r "../../symdex-skill-${{ matrix.rid }}.zip" .
+          zip -r "../../symondex-skill-${{ matrix.rid }}.zip" .
 
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path "stage/${{ matrix.rid }}/*" -DestinationPath "symdex-skill-${{ matrix.rid }}.zip"
+          Compress-Archive -Path "stage/${{ matrix.rid }}/*" -DestinationPath "symondex-skill-${{ matrix.rid }}.zip"
 
       - name: Upload zip
         uses: actions/upload-artifact@v7
         with:
           name: zip-${{ matrix.rid }}
-          path: symdex-skill-${{ matrix.rid }}.zip
+          path: symondex-skill-${{ matrix.rid }}.zip
           if-no-files-found: error
 
   pack:
-    needs: native-and-zip
+    needs: [native-and-zip, version]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -153,13 +187,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          version="${GITHUB_REF_NAME#v}"
-          if [ -z "$version" ] || [ "$version" = "$GITHUB_REF_NAME" ]; then
-            echo "tag '$GITHUB_REF_NAME' must look like v1.2.3" >&2
-            exit 1
-          fi
-          dotnet pack src/Symdex.Cli/Symdex.Cli.csproj -c Release \
-            -p:Version="$version" \
+          dotnet pack src/SymonDex.Cli/SymonDex.Cli.csproj -c Release \
+            -p:VersionSuffix="${{ needs.version.outputs.suffix }}" \
             -p:TreeSitterPrebuiltNativeDir="$PWD/artifacts/rid-natives" \
             -o artifacts/package
 

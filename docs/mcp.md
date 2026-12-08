@@ -1,6 +1,6 @@
-# symdex MCP server
+# symondex MCP server
 
-`symdex mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on stdio. Cursor, Claude Code, VS Code, and Codex can call the index directly. The same record fields the CLI prints with `--json` (`kind`, `name`, `signature`, `fqName`, `filePath`, `startLine`, `endLine`, `line`, plus `truncated` / `more`, and `ambiguous` / `query` / `candidates` when a name matches more than one symbol) come back as one JSON object per tool call.
+`symondex mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on stdio. Cursor, Claude Code, VS Code, and Codex can call the index directly. The same record fields the CLI prints with `--json` (`kind`, `name`, `signature`, `fqName`, `filePath`, `startLine`, `endLine`, `line`, plus `truncated` / `more`, and `ambiguous` / `query` / `candidates` when a name matches more than one symbol) come back as one JSON object per tool call.
 
 The server stays up for the life of the client. Each tool call refreshes the index first (`reindexed N files` and warnings go to stderr; stdout is only JSON-RPC). There is no `rebuild` tool — dropping the index is slow, and a normal tool call already picks up edits.
 
@@ -12,16 +12,16 @@ A short name that matches several symbols is not a failure: the tool returns `am
 
 | Tool | Arguments | Use it instead of |
 | --- | --- | --- |
-| `symdex_outline` | `path`, `limit?` | reading a file to learn its structure |
-| `symdex_find` | `query`, `kind?`, `limit?` | grepping for a declaration |
-| `symdex_refs` | `symbol`, `limit?` | grepping for usages |
-| `symdex_callers` | `symbol`, `limit?` | grepping for callers |
+| `symondex_outline` | `path`, `limit?` | reading a file to learn its structure |
+| `symondex_find` | `query`, `kind?`, `limit?` | grepping for a declaration |
+| `symondex_refs` | `symbol`, `limit?` | grepping for usages |
+| `symondex_callers` | `symbol`, `limit?` | grepping for callers |
 
 Results are locations and signatures, not bodies. Read only the reported line spans.
 
 ## Installed tool
 
-After `dotnet tool install -g symdex` (or the local tool manifest), the command is `symdex mcp`.
+After `dotnet tool install -g symondex` (or the local tool manifest), the command is `symondex mcp`.
 
 ### Cursor
 
@@ -30,8 +30,8 @@ After `dotnet tool install -g symdex` (or the local tool manifest), the command 
 ```json
 {
   "mcpServers": {
-    "symdex": {
-      "command": "symdex",
+    "symondex": {
+      "command": "symondex",
       "args": ["mcp"]
     }
   }
@@ -41,7 +41,7 @@ After `dotnet tool install -g symdex` (or the local tool manifest), the command 
 ### Claude Code
 
 ```bash
-claude mcp add symdex -- symdex mcp
+claude mcp add symondex -- symondex mcp
 ```
 
 ### VS Code
@@ -51,9 +51,9 @@ claude mcp add symdex -- symdex mcp
 ```json
 {
   "servers": {
-    "symdex": {
+    "symondex": {
       "type": "stdio",
-      "command": "symdex",
+      "command": "symondex",
       "args": ["mcp"]
     }
   }
@@ -65,8 +65,8 @@ claude mcp add symdex -- symdex mcp
 `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.symdex]
-command = "symdex"
+[mcp_servers.symondex]
+command = "symondex"
 args = ["mcp"]
 ```
 
@@ -77,8 +77,8 @@ Optional arguments, on any of the configs above: `--repo <path>` and `--solution
 From a checkout, build once and launch with `--no-build` so the `dotnet` build log does not share a stream with the protocol:
 
 ```bash
-dotnet build src/Symdex.Cli
-dotnet run --project src/Symdex.Cli --no-build -- mcp
+dotnet build src/SymonDex.Cli
+dotnet run --project src/SymonDex.Cli --no-build -- mcp
 ```
 
 Cursor (`.cursor/mcp.json`):
@@ -86,9 +86,9 @@ Cursor (`.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
-    "symdex": {
+    "symondex": {
       "command": "dotnet",
-      "args": ["run", "--project", "src/Symdex.Cli", "--no-build", "--", "mcp"]
+      "args": ["run", "--project", "src/SymonDex.Cli", "--no-build", "--", "mcp"]
     }
   }
 }
@@ -97,7 +97,7 @@ Cursor (`.cursor/mcp.json`):
 Claude Code:
 
 ```bash
-claude mcp add symdex -- dotnet run --project src/Symdex.Cli --no-build -- mcp
+claude mcp add symondex -- dotnet run --project src/SymonDex.Cli --no-build -- mcp
 ```
 
 VS Code (`.vscode/mcp.json`):
@@ -105,10 +105,10 @@ VS Code (`.vscode/mcp.json`):
 ```json
 {
   "servers": {
-    "symdex": {
+    "symondex": {
       "type": "stdio",
       "command": "dotnet",
-      "args": ["run", "--project", "src/Symdex.Cli", "--no-build", "--", "mcp"]
+      "args": ["run", "--project", "src/SymonDex.Cli", "--no-build", "--", "mcp"]
     }
   }
 }
@@ -117,9 +117,9 @@ VS Code (`.vscode/mcp.json`):
 Codex (`~/.codex/config.toml`):
 
 ```toml
-[mcp_servers.symdex]
+[mcp_servers.symondex]
 command = "dotnet"
-args = ["run", "--project", "src/Symdex.Cli", "--no-build", "--", "mcp"]
+args = ["run", "--project", "src/SymonDex.Cli", "--no-build", "--", "mcp"]
 ```
 
-Build once with `dotnet build src/Symdex.Cli` before starting the client. Keep `--no-build` in these configs: without it, `dotnet run` may build on launch and write build output to the stdout pipe the client reads MCP messages from.
+Build once with `dotnet build src/SymonDex.Cli` before starting the client. Keep `--no-build` in these configs: without it, `dotnet run` may build on launch and write build output to the stdout pipe the client reads MCP messages from.
