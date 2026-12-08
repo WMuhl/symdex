@@ -136,7 +136,7 @@ public static class RepoScanner
 
     private static IReadOnlyList<string>? TryGitLsFiles(string repoRoot)
     {
-        if (!Directory.Exists(Path.Combine(repoRoot, ".git")) && !IsInsideGitWorkTree(repoRoot))
+        if (!IsInsideGitWorkTree(repoRoot))
         {
             return null;
         }
@@ -189,7 +189,9 @@ public static class RepoScanner
         var dir = new DirectoryInfo(repoRoot);
         while (dir is not null)
         {
-            if (Directory.Exists(Path.Combine(dir.FullName, ".git")))
+            // A linked worktree or a submodule has a `.git` file (`gitdir: ...`), not a directory.
+            var dotGit = Path.Combine(dir.FullName, ".git");
+            if (Directory.Exists(dotGit) || File.Exists(dotGit))
             {
                 return true;
             }

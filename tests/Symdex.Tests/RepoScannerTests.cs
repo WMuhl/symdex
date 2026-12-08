@@ -273,6 +273,77 @@ public sealed class RepoScannerTests
         }
     }
 
+    [Fact]
+    public void Scan_respects_gitignore_in_a_linked_worktree()
+    {
+        var parent = Directory.CreateTempSubdirectory("symdex-git-worktree-").FullName;
+        try
+        {
+            var main = Path.Combine(parent, "main");
+            Directory.CreateDirectory(main);
+            TestUtil.RunGit(main, "init -q");
+            Write(main, ".gitignore", "generated/\n");
+            Write(main, "kept.ts", "export const kept = 1;\n");
+            TestUtil.RunGit(main, "add -A");
+            TestUtil.RunGit(main, "commit -q -m init");
+
+            var worktree = Path.Combine(parent, "wt");
+            TestUtil.RunGit(main, $"worktree add -q \"{worktree}\"");
+            Assert.True(File.Exists(Path.Combine(worktree, ".git")), "a linked worktree has a .git file");
+            Directory.CreateDirectory(Path.Combine(worktree, "generated"));
+            Write(worktree, Path.Combine("generated", "secret.ts"), "export const secret = 1;\n");
+            // `bin` is skipped by name outside git; inside git only .gitignore decides.
+            Directory.CreateDirectory(Path.Combine(worktree, "bin"));
+            Write(worktree, Path.Combine("bin", "tool.ts"), "export const tool = 1;\n");
+
+            var scanned = RepoScanner.Scan(worktree).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("kept.ts", scanned);
+            Assert.Contains("bin/tool.ts", scanned);
+            Assert.DoesNotContain("generated/secret.ts", scanned);
+        }
+        finally
+        {
+            TestUtil.DeleteDirectory(parent);
+        }
+    }
+
+    [Fact]
+    public void Scan_respects_gitignore_in_a_submodule()
+    {
+        var parent = Directory.CreateTempSubdirectory("symdex-git-submodule-").FullName;
+        try
+        {
+            var library = Path.Combine(parent, "library");
+            Directory.CreateDirectory(library);
+            TestUtil.RunGit(library, "init -q");
+            Write(library, ".gitignore", "generated/\n");
+            Write(library, "lib.ts", "export const lib = 1;\n");
+            TestUtil.RunGit(library, "add -A");
+            TestUtil.RunGit(library, "commit -q -m init");
+
+            var host = Path.Combine(parent, "host");
+            Directory.CreateDirectory(host);
+            TestUtil.RunGit(host, "init -q");
+            // Local-path submodules need the file transport, which git disables by default.
+            TestUtil.RunGit(host, $"-c protocol.file.allow=always submodule add -q \"{library}\" library");
+
+            var submodule = Path.Combine(host, "library");
+            Assert.True(File.Exists(Path.Combine(submodule, ".git")), "a submodule has a .git file");
+            Directory.CreateDirectory(Path.Combine(submodule, "generated"));
+            Write(submodule, Path.Combine("generated", "secret.ts"), "export const secret = 1;\n");
+
+            var scanned = RepoScanner.Scan(submodule).Select(f => f.RepoRelativePath).ToHashSet(StringComparer.Ordinal);
+
+            Assert.Contains("lib.ts", scanned);
+            Assert.DoesNotContain("generated/secret.ts", scanned);
+        }
+        finally
+        {
+            TestUtil.DeleteDirectory(parent);
+        }
+    }
+
     private static void Write(string dir, string name, string contents) =>
         File.WriteAllText(Path.Combine(dir, name), contents);
 }
