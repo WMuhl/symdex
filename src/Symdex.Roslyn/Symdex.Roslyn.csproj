@@ -19,7 +19,7 @@
     <PackageReference Include="Microsoft.NET.StringTools" Version="18.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
     <!-- Tasks.Core 18.3.3 pulls vulnerable 9.0.11 cryptography packages. They are compile-time
          only (the SDK supplies MSBuild at run time); reference the patched versions directly. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 
