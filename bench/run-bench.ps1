@@ -3,7 +3,7 @@
 param(
     [string]$TasksPath,
     [string]$ResultsPath,
-    [string]$Symdex,
+    [string]$SymonDex,
     [string]$Only,
     [string]$Date = (Get-Date -Format 'yyyy-MM-dd'),
     [string]$WorkRoot
@@ -13,13 +13,13 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $TasksPath) { $TasksPath = Join-Path $PSScriptRoot 'tasks.json' }
 if (-not $ResultsPath) { $ResultsPath = Join-Path $PSScriptRoot "results/$Date.json" }
-if (-not $WorkRoot) { $WorkRoot = Join-Path ([IO.Path]::GetTempPath()) 'symdex-bench/work' }
-if (-not $Symdex) {
-    $name = $(if ($IsWindows) { 'symdex.exe' } else { 'symdex' })
-    $Symdex = Join-Path $RepoRoot "src/Symdex.Cli/bin/Release/net10.0/$name"
+if (-not $WorkRoot) { $WorkRoot = Join-Path ([IO.Path]::GetTempPath()) 'symondex-bench/work' }
+if (-not $SymonDex) {
+    $name = $(if ($IsWindows) { 'symondex.exe' } else { 'symondex' })
+    $SymonDex = Join-Path $RepoRoot "src/SymonDex.Cli/bin/Release/net10.0/$name"
 }
-if (-not (Test-Path $Symdex)) {
-    throw "symdex binary not found at $Symdex. Build Release first: dotnet build symdex.sln -c Release"
+if (-not (Test-Path $SymonDex)) {
+    throw "symondex binary not found at $SymonDex. Build Release first: dotnet build symondex.sln -c Release"
 }
 
 $tasks = Get-Content -Raw -Path $TasksPath | ConvertFrom-Json
@@ -139,7 +139,7 @@ function Merge-Spans {
     return ,$merged
 }
 
-function Get-SymdexHits {
+function Get-SymonDexHits {
     param([string]$Stdout, [string]$DefaultFile)
     $hits = [System.Collections.Generic.List[object]]::new()
     $truncated = $false
@@ -281,7 +281,7 @@ function Get-MachineInfo {
     }
 }
 
-function Invoke-SymdexQuery {
+function Invoke-SymonDexQuery {
     param([string]$Repo, [string[]]$Prefix, [int]$Limit, [string]$Verb, [string[]]$QueryArgs)
     $argList = [System.Collections.Generic.List[string]]::new()
     [void]$argList.Add('--repo')
@@ -292,7 +292,7 @@ function Invoke-SymdexQuery {
     foreach ($a in @($Prefix)) { if ($a) { [void]$argList.Add($a) } }
     [void]$argList.Add($Verb)
     foreach ($a in @($QueryArgs)) { if ($null -ne $a -and "$a" -ne '') { [void]$argList.Add([string]$a) } }
-    Invoke-Captured $Symdex $argList.ToArray() $Repo
+    Invoke-Captured $SymonDex $argList.ToArray() $Repo
 }
 
 . (Join-Path $PSScriptRoot 'Measure-QuestionSet.ps1')
@@ -301,7 +301,7 @@ $commit = (Invoke-Captured 'git' @('rev-parse', 'HEAD') $RepoRoot).Stdout.Trim()
 $machine = Get-MachineInfo
 # The work root is deleted on every run. Only delete a directory this script created (it carries a
 # marker file) or an empty one, so a mistyped -WorkRoot cannot wipe an unrelated directory.
-$marker = '.symdex-bench-workroot'
+$marker = '.symondex-bench-workroot'
 if (Test-Path $WorkRoot) {
     $isOurs = Test-Path (Join-Path $WorkRoot $marker)
     $isEmpty = -not (Get-ChildItem -Force -LiteralPath $WorkRoot | Select-Object -First 1)
@@ -365,19 +365,19 @@ foreach ($target in @($tasks.targets)) {
         $indexDir = Join-Path $dest '.index'
         if (Test-Path $indexDir) { Remove-Item -Recurse -Force $indexDir }
 
-        $prefix = @($target.symdexArgs)
+        $prefix = @($target.symondexArgs)
         $limit = [int]$rules.limit
         $measured = Measure-QuestionSet -Dest $dest -Prefix $prefix -Questions @($target.questions) -Language $target.language
         $entry.cold = $measured.Cold
         $questionsOut = $measured.Questions
         $incr = $target.incremental
-        $before = Invoke-SymdexQuery $dest $prefix $limit $incr.verb @($incr.args)
-        $beforeHits = Get-SymdexHits $before.Stdout $null
+        $before = Invoke-SymonDexQuery $dest $prefix $limit $incr.verb @($incr.args)
+        $beforeHits = Get-SymonDexHits $before.Stdout $null
         $beforeLines = @($beforeHits.Hits | Where-Object { $_.File -eq $incr.watchFile } | ForEach-Object { $_.Start } | Sort-Object -Unique)
         $touchPath = Join-Path $dest ($incr.touch -replace '/', [IO.Path]::DirectorySeparatorChar)
         [IO.File]::AppendAllText($touchPath, "`n")
-        $after = Invoke-SymdexQuery $dest $prefix $limit $incr.verb @($incr.args)
-        $afterHits = Get-SymdexHits $after.Stdout $null
+        $after = Invoke-SymonDexQuery $dest $prefix $limit $incr.verb @($incr.args)
+        $afterHits = Get-SymonDexHits $after.Stdout $null
         $afterLines = @($afterHits.Hits | Where-Object { $_.File -eq $incr.watchFile } | ForEach-Object { $_.Start } | Sort-Object -Unique)
         $entry.incremental = [ordered]@{
             touch = $incr.touch
@@ -418,14 +418,14 @@ foreach ($target in @($tasks.targets)) {
                 })
                 if ($prep.ExitCode -ne 0) { throw "supplementary prep failed: $($step.file) $($step.args -join ' ')" }
             }
-            $supPrefix = @($sup.symdexArgs)
+            $supPrefix = @($sup.symondexArgs)
             $supMeasured = Measure-QuestionSet -Dest $dest -Prefix $supPrefix -Questions @($target.questions) -Language $target.language
-            $supBefore = Invoke-SymdexQuery $dest $supPrefix $limit $incr.verb @($incr.args)
-            $supBeforeHits = Get-SymdexHits $supBefore.Stdout $null
+            $supBefore = Invoke-SymonDexQuery $dest $supPrefix $limit $incr.verb @($incr.args)
+            $supBeforeHits = Get-SymonDexHits $supBefore.Stdout $null
             $supBeforeLines = @($supBeforeHits.Hits | Where-Object { $_.File -eq $incr.watchFile } | ForEach-Object { $_.Start } | Sort-Object -Unique)
             [IO.File]::AppendAllText($touchPath, "`n")
-            $supAfter = Invoke-SymdexQuery $dest $supPrefix $limit $incr.verb @($incr.args)
-            $supAfterHits = Get-SymdexHits $supAfter.Stdout $null
+            $supAfter = Invoke-SymonDexQuery $dest $supPrefix $limit $incr.verb @($incr.args)
+            $supAfterHits = Get-SymonDexHits $supAfter.Stdout $null
             $supAfterLines = @($supAfterHits.Hits | Where-Object { $_.File -eq $incr.watchFile } | ForEach-Object { $_.Start } | Sort-Object -Unique)
             $supIncr = [ordered]@{
                 touch = $incr.touch
@@ -480,7 +480,7 @@ foreach ($target in @($targetResults | Where-Object { -not $_.error })) {
     $symBytes = [long]0
     $baseBytes = [long]0
     foreach ($q in $qs) {
-        $symBytes += [long]$q.symdex.totalBytes
+        $symBytes += [long]$q.symondex.totalBytes
         $baseBytes += [long]$q.baseline.totalBytes
     }
     $summary.Add([ordered]@{
@@ -490,11 +490,11 @@ foreach ($target in @($targetResults | Where-Object { -not $_.error })) {
         indexBytes = $target.cold.indexBytes
         reindexedFiles = $target.cold.reindexedFiles
         roslynFallback = $target.cold.roslynFallback
-        symdexBytes = $symBytes
+        symondexBytes = $symBytes
         baselineBytes = $baseBytes
         contextRatio = $(if ($baseBytes -gt 0) { [math]::Round($symBytes / $baseBytes, 4) } else { $null })
-        symdexPrecision = (Get-Mean ($qs | ForEach-Object { $_.symdex.precision }))
-        symdexRecall = (Get-Mean ($qs | ForEach-Object { $_.symdex.recall }))
+        symondexPrecision = (Get-Mean ($qs | ForEach-Object { $_.symondex.precision }))
+        symondexRecall = (Get-Mean ($qs | ForEach-Object { $_.symondex.recall }))
         baselinePrecision = (Get-Mean ($qs | ForEach-Object { $_.baseline.precision }))
         baselineRecall = (Get-Mean ($qs | ForEach-Object { $_.baseline.recall }))
         warmMedianMs = (Get-MedianMs @($qs | ForEach-Object { [long]$_.warmMedianMs }))
@@ -504,7 +504,7 @@ foreach ($target in @($targetResults | Where-Object { -not $_.error })) {
 $grandSym = [long]0
 $grandBase = [long]0
 foreach ($row in $summary) {
-    $grandSym += [long]$row.symdexBytes
+    $grandSym += [long]$row.symondexBytes
     $grandBase += [long]$row.baselineBytes
 }
 
@@ -514,7 +514,7 @@ foreach ($target in @($targetResults | Where-Object { $_.supplementary -and -not
     $symBytes = [long]0
     $baseBytes = [long]0
     foreach ($q in $qs) {
-        $symBytes += [long]$q.symdex.totalBytes
+        $symBytes += [long]$q.symondex.totalBytes
         $baseBytes += [long]$q.baseline.totalBytes
     }
     $supplementarySummary.Add([ordered]@{
@@ -526,11 +526,11 @@ foreach ($target in @($targetResults | Where-Object { $_.supplementary -and -not
         reindexedFiles = $target.supplementary.cold.reindexedFiles
         roslynFallback = $target.supplementary.cold.roslynFallback
         warnings = @($target.supplementary.cold.warnings)
-        symdexBytes = $symBytes
+        symondexBytes = $symBytes
         baselineBytes = $baseBytes
         contextRatio = $(if ($baseBytes -gt 0) { [math]::Round($symBytes / $baseBytes, 4) } else { $null })
-        symdexPrecision = (Get-Mean ($qs | ForEach-Object { $_.symdex.precision }))
-        symdexRecall = (Get-Mean ($qs | ForEach-Object { $_.symdex.recall }))
+        symondexPrecision = (Get-Mean ($qs | ForEach-Object { $_.symondex.precision }))
+        symondexRecall = (Get-Mean ($qs | ForEach-Object { $_.symondex.recall }))
         baselinePrecision = (Get-Mean ($qs | ForEach-Object { $_.baseline.precision }))
         baselineRecall = (Get-Mean ($qs | ForEach-Object { $_.baseline.recall }))
         warmMedianMs = $(if ($qs.Count -gt 0) { Get-MedianMs @($qs | ForEach-Object { [long]$_.warmMedianMs }) } else { $null })
@@ -541,18 +541,18 @@ foreach ($target in @($targetResults | Where-Object { $_.supplementary -and -not
 
 $results = [ordered]@{
     date = $Date
-    symdexCommit = $commit
-    symdexBinary = $Symdex
+    symondexCommit = $commit
+    symondexBinary = $SymonDex
     machine = $machine
     rules = $rules
     scoring = $tasks.scoring
     summary = @($summary)
     overall = [ordered]@{
-        symdexBytes = $grandSym
+        symondexBytes = $grandSym
         baselineBytes = $grandBase
         contextRatio = $(if ($grandBase -gt 0) { [math]::Round($grandSym / $grandBase, 4) } else { $null })
-        symdexPrecision = (Get-Mean ($allQuestions | ForEach-Object { $_.symdex.precision }))
-        symdexRecall = (Get-Mean ($allQuestions | ForEach-Object { $_.symdex.recall }))
+        symondexPrecision = (Get-Mean ($allQuestions | ForEach-Object { $_.symondex.precision }))
+        symondexRecall = (Get-Mean ($allQuestions | ForEach-Object { $_.symondex.recall }))
         baselinePrecision = (Get-Mean ($allQuestions | ForEach-Object { $_.baseline.precision }))
         baselineRecall = (Get-Mean ($allQuestions | ForEach-Object { $_.baseline.recall }))
         questionCount = @($allQuestions).Count
@@ -570,19 +570,19 @@ Write-Host 'target          cold_ms   index_kb  sym_bytes  base_bytes  ratio  sy
 foreach ($row in $summary) {
     $p = { param($n) if ($null -eq $n) { '  n/a' } else { '{0,5:N2}' -f $n } }
     Write-Host ('{0,-14} {1,8} {2,9} {3,10} {4,11} {5,6:N2} {6} {7} {8} {9}' -f `
-        $row.id, $row.coldMs, [int]($row.indexBytes / 1KB), $row.symdexBytes, $row.baselineBytes, $row.contextRatio, `
-        (& $p $row.symdexPrecision), (& $p $row.symdexRecall), (& $p $row.baselinePrecision), (& $p $row.baselineRecall))
+        $row.id, $row.coldMs, [int]($row.indexBytes / 1KB), $row.symondexBytes, $row.baselineBytes, $row.contextRatio, `
+        (& $p $row.symondexPrecision), (& $p $row.symondexRecall), (& $p $row.baselinePrecision), (& $p $row.baselineRecall))
 }
 Write-Host ('OVERALL sym={0} base={1} ratio={2} P={3} R={4} baseP={5} baseR={6} n={7}' -f `
-    $results.overall.symdexBytes, $results.overall.baselineBytes, $results.overall.contextRatio, `
-    $results.overall.symdexPrecision, $results.overall.symdexRecall, `
+    $results.overall.symondexBytes, $results.overall.baselineBytes, $results.overall.contextRatio, `
+    $results.overall.symondexPrecision, $results.overall.symondexRecall, `
     $results.overall.baselinePrecision, $results.overall.baselineRecall, $results.overall.questionCount)
 if ($supplementarySummary.Count -gt 0) {
     Write-Host 'SUPPLEMENTARY (not in OVERALL)'
     foreach ($row in $supplementarySummary) {
         Write-Host ('{0,-14} {1,8} {2,9} {3,10} {4,11} {5,6:N2} {6} {7} {8} {9}' -f `
-            $row.id, $row.coldMs, [int]($row.indexBytes / 1KB), $row.symdexBytes, $row.baselineBytes, $row.contextRatio, `
-            (& $p $row.symdexPrecision), (& $p $row.symdexRecall), (& $p $row.baselinePrecision), (& $p $row.baselineRecall))
+            $row.id, $row.coldMs, [int]($row.indexBytes / 1KB), $row.symondexBytes, $row.baselineBytes, $row.contextRatio, `
+            (& $p $row.symondexPrecision), (& $p $row.symondexRecall), (& $p $row.baselinePrecision), (& $p $row.baselineRecall))
     }
 }
 Write-Host "wrote $ResultsPath"

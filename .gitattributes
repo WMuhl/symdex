@@ -10,7 +10,7 @@
 *.yaml text eol=lf
 
 # Vendored/generated C sources: never touch, keep byte-identical to upstream.
-src/Symdex.TreeSitter/grammars/** -text
+src/SymonDex.TreeSitter/grammars/** -text
 *.dll binary
 *.exe binary
 *.lib binary

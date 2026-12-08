@@ -1,4 +1,4 @@
-## Symdex index (per-repo local database, never committed)
+## SymonDex index (per-repo local database, never committed)
 .index/
 
 ## .NET build artifacts
@@ -11,7 +11,7 @@ publish/
 artifacts/
 
 ## Native tree-sitter build output (Native/ with a capital N is source, not build output)
-src/Symdex.TreeSitter/native-build/
+src/SymonDex.TreeSitter/native-build/
 
 ## IDE / OS
 .vs/

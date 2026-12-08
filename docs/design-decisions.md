@@ -4,9 +4,9 @@ Notes for anyone changing the indexer. Several of these look like bugs until the
 
 ## Which solution file is opened
 
-`--solution` is used as given. Otherwise symdex takes the single `.sln` or `.slnx` in the repo root, or, if the root has no solution file, the single `.csproj` there. More than one solution file at the root, or more than one `.csproj` and no solution file, is an error and C# falls back to tree-sitter.
+`--solution` is used as given. Otherwise symondex takes the single `.sln` or `.slnx` in the repo root, or, if the root has no solution file, the single `.csproj` there. More than one solution file at the root, or more than one `.csproj` and no solution file, is an error and C# falls back to tree-sitter.
 
-If the root has neither, symdex searches three directory levels down for `.sln` and `.slnx`, skipping `bin`, `obj`, and the other directories `RepoScanner` skips. One match is used. Several matches: a file whose name equals the repo directory name wins, otherwise the shallowest path, with path order as the tie-break. Stderr names the file that was chosen and says that `--solution` overrides it. If the search finds nothing, the warning tells you to pass `--solution <path>`.
+If the root has neither, symondex searches three directory levels down for `.sln` and `.slnx`, skipping `bin`, `obj`, and the other directories `RepoScanner` skips. One match is used. Several matches: a file whose name equals the repo directory name wins, otherwise the shallowest path, with path order as the tie-break. Stderr names the file that was chosen and says that `--solution` overrides it. If the search finds nothing, the warning tells you to pass `--solution <path>`.
 
 `MSBuildWorkspace.OpenSolutionAsync` opens both `.sln` and `.slnx`. The .NET SDK that `dotnet --version` selects in the target repo is the MSBuild that parses the file, and that SDK has to understand `.slnx`.
 
@@ -42,15 +42,15 @@ The Roslyn feeder returns failure, and the indexer retries those files with tree
 - `MSBuildWorkspace` fails while opening the project.
 - Any indexed project has a compile error. One error aborts the Roslyn pass for that run. Target frameworks that were not selected are not checked.
 
-A project that references NuGet packages needs `dotnet restore` first. Without `obj/project.assets.json` the workspace does not finish loading, the CLI prints a `symdex:` warning, and the `.cs` files are indexed with tree-sitter. An SDK-style project with no package references can compile without a restore; the sample fixture is in that category, and the tests restore it anyway so they match a normal repo.
+A project that references NuGet packages needs `dotnet restore` first. Without `obj/project.assets.json` the workspace does not finish loading, the CLI prints a `symondex:` warning, and the `.cs` files are indexed with tree-sitter. An SDK-style project with no package references can compile without a restore; the sample fixture is in that category, and the tests restore it anyway so they match a normal repo.
 
 The C# tree-sitter query records declarations and `using` directives. It does not record call expressions, and it does not store a fully-qualified name. A fallback index is therefore a syntactic outline plus using-directive hits, which is a different result from a Roslyn index of the same files.
 
 ## Which SDK Roslyn registers
 
-`MSBuildLocator.RegisterDefaults()` follows the SDK that hosts the symdex process. A repo restored with a different SDK then compiles with no reference assemblies, and every project looks full of errors, which trips the fallback above.
+`MSBuildLocator.RegisterDefaults()` follows the SDK that hosts the symondex process. A repo restored with a different SDK then compiles with no reference assemblies, and every project looks full of errors, which trips the fallback above.
 
-`RoslynFeeder` asks `dotnet --version` with the target repo as the working directory (so that repo's `global.json` applies) and registers that SDK. `global.json` in this repository only pins the SDK used to build symdex: 10.0.100, rolling forward within the 10.0 feature band. The `Microsoft.CodeAnalysis.*` packages are on the 5.3 line, matching the compiler shipped with the .NET 10 SDK. The MSBuild assemblies referenced for compilation are 18.3 and are marked compile-time only, so the SDK's own MSBuild is what runs.
+`RoslynFeeder` asks `dotnet --version` with the target repo as the working directory (so that repo's `global.json` applies) and registers that SDK. `global.json` in this repository only pins the SDK used to build symondex: 10.0.100, rolling forward within the 10.0 feature band. The `Microsoft.CodeAnalysis.*` packages are on the 5.3 line, matching the compiler shipped with the .NET 10 SDK. The MSBuild assemblies referenced for compilation are 18.3 and are marked compile-time only, so the SDK's own MSBuild is what runs.
 
 `MSBuildLocator` registration sits in its own method. The JIT must not load `MSBuildWorkspace` types before an MSBuild instance is registered, or the process binds the wrong assemblies.
 
@@ -58,7 +58,7 @@ The C# tree-sitter query records declarations and `using` directives. It does no
 
 A single-file publish leaves `Assembly.Location` empty. `Microsoft.Build.Locator` and `MSBuildWorkspace` then fail to find the SDK, and C# falls back to tree-sitter. Release 1.0.0 shipped self-contained single-file zips and hit that limit.
 
-Current releases are a framework-dependent .NET tool, plus per-RID zips from `dotnet publish` with `PublishSingleFile` left false. The tool package puts `symdex_treesitter` under `runtimes/<rid>/native/`. The zips leave that library next to the executable and include the `skill/` folder. Roslyn still needs a .NET SDK on the machine, the one `dotnet --version` selects in the target repo, and a restored project when the project has package references.
+Current releases are a framework-dependent .NET tool, plus per-RID zips from `dotnet publish` with `PublishSingleFile` left false. The tool package puts `symondex_treesitter` under `runtimes/<rid>/native/`. The zips leave that library next to the executable and include the `skill/` folder. Roslyn still needs a .NET SDK on the machine, the one `dotnet --version` selects in the target repo, and a restored project when the project has package references.
 
 ## Resolving a name for `refs` and `callers`
 
@@ -70,7 +70,7 @@ The query's name has to match on a dotted-suffix boundary. `IPaymentProcessor.Ch
 
 More than one distinct key is printed and the process exits 2. Each printed candidate is the stored key (the full `fqname` when Roslyn wrote one), so it can be pasted back into `refs` or `callers`. Guessing would attach the reference list to the wrong symbol. The qualified form is computed when the command runs. There is no `qualified_name` column; on the Humanizer bench database (about 2,700 symbols) an indexed `name =` lookup plus the in-memory suffix check is about a millisecond, against about 2 ms to read every key.
 
-When nothing matches, stderr gets one line of the form `symdex: no symbol matched '<query>'. Try symdex find <last segment>.` and the process exits 0. The last segment is the identifier after the final dot, with a parameter list and type arguments removed. The printed line wraps the `symdex find` suggestion in backticks.
+When nothing matches, stderr gets one line of the form `symondex: no symbol matched '<query>'. Try symondex find <last segment>.` and the process exits 0. The last segment is the identifier after the final dot, with a parameter list and type arguments removed. The printed line wraps the `symondex find` suggestion in backticks.
 
 `callers` then keeps reference rows whose kind is `call` or `reference`. `refs` keeps every kind stored for that key, including `implementation`: Roslyn interface implementations, and TypeScript `extends` / `implements`.
 

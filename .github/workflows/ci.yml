@@ -50,13 +50,13 @@ jobs:
           Write-Output "MSVC: $install"
 
       - name: Restore
-        run: dotnet restore symdex.sln
+        run: dotnet restore symondex.sln
 
       - name: Build
-        run: dotnet build symdex.sln --no-restore -c Release
+        run: dotnet build symondex.sln --no-restore -c Release
 
       - name: Test
-        run: dotnet test symdex.sln --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+        run: dotnet test symondex.sln --no-build -c Release --logger "trx;LogFileName=test-results.trx"
 
       - name: Upload test results
         if: always()
@@ -80,7 +80,7 @@ jobs:
         run: cc --version
 
       - name: Pack
-        run: dotnet pack src/Symdex.Cli/Symdex.Cli.csproj -c Release -o artifacts/package
+        run: dotnet pack src/SymonDex.Cli/SymonDex.Cli.csproj -c Release -o artifacts/package
 
       - name: Smoke test
         run: bash scripts/smoke-test.sh artifacts/package/*.nupkg

@@ -1,0 +1,100 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\SymonDex.Core\SymonDex.Core.csproj" />
+    <ProjectReference Include="..\SymonDex.TreeSitter\SymonDex.TreeSitter.csproj" />
+    <ProjectReference Include="..\SymonDex.Roslyn\SymonDex.Roslyn.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageReference Include="ModelContextProtocol" Version="2.3.0" />
+    <PackageReference Include="System.CommandLine" Version="3.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SymonDex.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>symondex</AssemblyName>
+    <RootNamespace>SymonDex.Cli</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>symondex</ToolCommandName>
+    <PackageId>symondex</PackageId>
+    <Description>Local codebase index for coding agents. Queries symbols, references, and file outlines from a per-repo SQLite database.</Description>
+    <Authors>WMuhl</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/WMuhl/symdex</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/WMuhl/symdex</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>code-index;symbols;roslyn;tree-sitter;agents</PackageTags>
+    <!-- Prebuilt per-RID natives (CI). Absent locally; the host build under native-build/ is packed instead. -->
+    <TreeSitterPrebuiltNativeDir Condition="'$(TreeSitterPrebuiltNativeDir)' == ''">$([MSBuild]::NormalizePath($(MSBuildThisFileDirectory), '..\..\artifacts\rid-natives'))</TreeSitterPrebuiltNativeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_TreeSitterRid Include="win-x64" NativeFileName="symondex_treesitter.dll" />
+    <_TreeSitterRid Include="linux-x64" NativeFileName="libsymondex_treesitter.so" />
+    <_TreeSitterRid Include="linux-arm64" NativeFileName="libsymondex_treesitter.so" />
+    <_TreeSitterRid Include="osx-x64" NativeFileName="libsymondex_treesitter.dylib" />
+    <_TreeSitterRid Include="osx-arm64" NativeFileName="libsymondex_treesitter.dylib" />
+  </ItemGroup>
+
+  <!--
+    Packs runtimes/<rid>/native/<library> for each prebuilt RID that exists, plus the host
+    native from SymonDex.TreeSitter/native-build when that RID was not supplied prebuilt.
+    Evaluated during pack (after Build) so Exists() sees the library the pre-build target just compiled.
+  -->
+  <Target Name="IncludeTreeSitterNativesInPackage" BeforeTargets="_GetPackageFiles" DependsOnTargets="Build">
+    <PropertyGroup>
+      <_TreeSitterPrebuiltDir>$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath($(TreeSitterPrebuiltNativeDir)))))</_TreeSitterPrebuiltDir>
+      <_TreeSitterLocalNativeDir>$([MSBuild]::EnsureTrailingSlash($([MSBuild]::NormalizePath($(MSBuildThisFileDirectory), '..\SymonDex.TreeSitter\native-build'))))</_TreeSitterLocalNativeDir>
+      <_DirSep>$([System.IO.Path]::DirectorySeparatorChar)</_DirSep>
+      <!-- Portable RID (linux-x64), not the distro-specific one (ubuntu.24.04-x64) the SDK may report:
+           the tool's native probe and scripts/smoke-test.* look under runtimes/<portable-rid>/native. -->
+      <_HostRid>$(NETCoreSdkPortableRuntimeIdentifier)</_HostRid>
+      <_HostRid Condition="'$(_HostRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_HostRid>
+      <_HostNativeFileName Condition="$(NETCoreSdkRuntimeIdentifier.StartsWith('win'))">symondex_treesitter.dll</_HostNativeFileName>
+      <_HostNativeFileName Condition="$(NETCoreSdkRuntimeIdentifier.StartsWith('osx'))">libsymondex_treesitter.dylib</_HostNativeFileName>
+      <_HostNativeFileName Condition="'$(_HostNativeFileName)' == ''">libsymondex_treesitter.so</_HostNativeFileName>
+      <_HostNativePath>$(_TreeSitterLocalNativeDir)$(_HostNativeFileName)</_HostNativePath>
+      <_HostPackagePath>runtimes/$(_HostRid)/native/$(_HostNativeFileName)</_HostPackagePath>
+      <_HostPrebuiltPath>$(_TreeSitterPrebuiltDir)$(_HostRid)$(_DirSep)$(_HostNativeFileName)</_HostPrebuiltPath>
+      <_HostAlreadyPacked Condition="Exists('$(_HostPrebuiltPath)')">true</_HostAlreadyPacked>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_TreeSitterNativeToPack Remove="@(_TreeSitterNativeToPack)" />
+      <_TreeSitterNativeToPack Include="$(_TreeSitterPrebuiltDir)%(_TreeSitterRid.Identity)$(_DirSep)%(_TreeSitterRid.NativeFileName)"
+                               Condition="Exists('$(_TreeSitterPrebuiltDir)%(_TreeSitterRid.Identity)$(_DirSep)%(_TreeSitterRid.NativeFileName)')">
+        <PackagePath>runtimes/%(_TreeSitterRid.Identity)/native/%(_TreeSitterRid.NativeFileName)</PackagePath>
+      </_TreeSitterNativeToPack>
+      <_TreeSitterNativeToPack Include="$(_HostNativePath)"
+                               Condition="Exists('$(_HostNativePath)') and '$(_HostAlreadyPacked)' != 'true'">
+        <PackagePath>$(_HostPackagePath)</PackagePath>
+      </_TreeSitterNativeToPack>
+    </ItemGroup>
+
+    <Error Condition="'@(_TreeSitterNativeToPack)' == ''"
+           Text="symondex: no tree-sitter native library to pack. Build native-build for this machine, or pass -p:TreeSitterPrebuiltNativeDir with per-RID libraries." />
+
+    <ItemGroup>
+      <None Remove="@(_TreeSitterNativeToPack)" />
+      <None Include="@(_TreeSitterNativeToPack)">
+        <Pack>true</Pack>
+        <PackagePath>%(_TreeSitterNativeToPack.PackagePath)</PackagePath>
+      </None>
+    </ItemGroup>
+
+    <Message Importance="high" Text="symondex: packing native %(_TreeSitterNativeToPack.Identity) -&gt; %(_TreeSitterNativeToPack.PackagePath)" />
+  </Target>
+
+</Project>
