@@ -31,8 +31,8 @@
     <Description>Local codebase index for coding agents. Queries symbols, references, and file outlines from a per-repo SQLite database.</Description>
     <Authors>WMuhl</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/WMuhl/symdex</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/WMuhl/symdex</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/WMuhl/symondex</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/WMuhl/symondex</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>code-index;symbols;roslyn;tree-sitter;agents</PackageTags>
