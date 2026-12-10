@@ -10,6 +10,6 @@
     <!-- The one place the version number lives. A release tag must be v$(VersionPrefix), optionally
          with a -suffix for a prerelease; the release workflow checks that and passes only the suffix.
          VersionTests keeps it equal to the newest released heading in CHANGELOG.md. -->
-    <VersionPrefix>1.1.0</VersionPrefix>
+    <VersionPrefix>2.0.0</VersionPrefix>
   </PropertyGroup>
 </Project>
