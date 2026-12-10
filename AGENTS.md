@@ -54,7 +54,7 @@ Four projects feed a single SQLite database (`<indexed-repo>/.index/code.db`, sc
     positionally in sync with `CSharpPatternKinds`, `TypeScriptPatternKinds`, and
     `PythonPatternKinds` in `GrammarRegistry.cs` (matches are identified by `pattern_index`, not
     by capture name).
-- **SymonDex.Cli** - `System.CommandLine` 2.0 verbs in `Commands/`, plus the MCP server in `Mcp/`.
+- **SymonDex.Cli** - `System.CommandLine` 3.0 verbs in `Commands/`, plus the MCP server in `Mcp/`.
   `IndexerFactory.Create()` is the one place the feeder list is assembled (Roslyn before
   tree-sitter for C#). The query commands and `RebuildCommand` use it. `symondex mcp` uses
   `CreatePersistent()` so the MSBuild workspace stays open for the process lifetime.

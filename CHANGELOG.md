@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The project is renamed SymonDex. The NuGet package id, tool command, and assembly are `symondex` (was `symdex`); the MCP server is `symondex` and its tools are `symondex_outline`, `symondex_find`, `symondex_refs`, and `symondex_callers` (were `symdex_*`); the skill is `symondex`; release assets are `symondex-skill-<rid>.zip` and `symondex.<version>.nupkg`; stderr lines start with `symondex:`; the native library is `symondex_treesitter`; projects and namespaces are `SymonDex.*`. To move over, uninstall the `symdex` tool, install `symondex`, and update MCP client configs and any copied `skill/` folder. The index is unchanged (`.index/code.db`, same schema), so an existing index is reused as is.
+- The repository moved to github.com/WMuhl/symondex; links in the README, package metadata, and docs point there (the old URLs redirect).
+- CI runs the macOS leg of the build-and-test matrix, here and in the release workflow, on `macos-15-intel` instead of `macos-latest`, because arm64 hosted runners were repeatedly not acquired.
 
 ### Fixed
 
@@ -90,5 +92,5 @@ Files indexed before this version keep their old symbols until they change; `sym
 - Sample-repo tests, a build/test workflow, and a tag-triggered release workflow that published self-contained single-file zips.
 - MIT license.
 
-[Unreleased]: https://github.com/WMuhl/symdex/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/WMuhl/symdex/releases/tag/v1.1.0
+[Unreleased]: https://github.com/WMuhl/symondex/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/WMuhl/symondex/releases/tag/v1.1.0

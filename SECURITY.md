@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/WMuhl/symdex/security/advisories/new). Please do not open a public issue for a security report.
+Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/WMuhl/symondex/security/advisories/new). Please do not open a public issue for a security report.
 
 ## Local index, and what indexing runs
 

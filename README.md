@@ -1,8 +1,8 @@
 # SymonDex
 
-[![CI](https://github.com/WMuhl/symdex/actions/workflows/ci.yml/badge.svg)](https://github.com/WMuhl/symdex/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/WMuhl/symdex)](https://github.com/WMuhl/symdex/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/WMuhl/symdex)](LICENSE)
+[![CI](https://github.com/WMuhl/symondex/actions/workflows/ci.yml/badge.svg)](https://github.com/WMuhl/symondex/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/WMuhl/symondex)](https://github.com/WMuhl/symondex/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/WMuhl/symondex)](LICENSE)
 
 SymonDex (`symondex`) is a local code index for coding agents. It stores symbols and reference sites for one repository in a SQLite file, and answers where a name is defined or used. The agent can then open a line range instead of grepping and reading whole files, which is less context to put in a prompt. The index stays in `.index/code.db` on the machine that has the checkout. symondex has no telemetry and does not upload source or the index.
 
